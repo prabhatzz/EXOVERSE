@@ -1,5 +1,6 @@
 package com.exoverse.common.api;
 
+import com.exoverse.topics.service.TopicNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
@@ -24,6 +26,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final URI VALIDATION_ERROR_TYPE = URI.create("urn:exoverse:error:validation-failed");
     private static final URI INTERNAL_ERROR_TYPE = URI.create("urn:exoverse:error:internal-error");
+    private static final URI TOPIC_NOT_FOUND_TYPE = URI.create("urn:exoverse:error:topic-not-found");
 
     @Override
     protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
@@ -45,6 +48,43 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setProperty("errors", errors);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(problem);
+    }
+
+    /** Constraint annotations on controller parameters, such as the {@code @Pattern} on a path variable. */
+    @Override
+    protected @Nullable ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        List<FieldValidationError> errors = ex.getParameterValidationResults().stream()
+                .flatMap(result -> {
+                    String field = result.getMethodParameter().getParameterName() != null
+                            ? result.getMethodParameter().getParameterName()
+                            : "parameter";
+                    return result.getResolvableErrors().stream()
+                            .map(error -> new FieldValidationError(field,
+                                    error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid value"));
+                })
+                .toList();
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "One or more request parameters failed validation.");
+        problem.setType(VALIDATION_ERROR_TYPE);
+        problem.setTitle("Validation Failed");
+        problem.setProperty("errors", errors);
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(problem);
+    }
+
+    @ExceptionHandler(TopicNotFoundException.class)
+    public ProblemDetail handleTopicNotFound(TopicNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setType(TOPIC_NOT_FOUND_TYPE);
+        problem.setTitle("Topic Not Found");
+        problem.setProperty("code", "TOPIC_NOT_FOUND");
+        return problem;
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

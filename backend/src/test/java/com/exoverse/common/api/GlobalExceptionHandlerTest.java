@@ -12,8 +12,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.exoverse.common.config.CorsProperties;
 import com.exoverse.common.config.WebConfig;
+import com.exoverse.topics.service.TopicNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -23,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -80,6 +83,29 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void mapsTopicNotFoundToA404ProblemDetailWithItsCode() throws Exception {
+        mockMvc.perform(get("/api/v1/test/topic-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:topic-not-found"))
+                .andExpect(jsonPath("$.title").value("Topic Not Found"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("No published topic with slug 'missing'."))
+                .andExpect(jsonPath("$.code").value("TOPIC_NOT_FOUND"));
+    }
+
+    @Test
+    void mapsPathVariableValidationFailureToTheValidationProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/test/validated/NOT_ALLOWED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.title").value("Validation Failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("code"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be lowercase letters"));
+    }
+
+    @Test
     void allowsConfiguredCorsOriginForApiRoutes() throws Exception {
         mockMvc.perform(options("/api/v1/test/unexpected")
                         .header("Origin", "http://localhost:5173")
@@ -105,6 +131,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/unexpected")
         void unexpected() {
             throw new RuntimeException("secret-internal-failure");
+        }
+
+        @GetMapping("/topic-not-found")
+        void topicNotFound() {
+            throw new TopicNotFoundException("missing");
+        }
+
+        @GetMapping("/validated/{code}")
+        void validated(@PathVariable @Pattern(regexp = "[a-z]+", message = "must be lowercase letters") String code) {
+            // Validated by Spring MVC before reaching method body
         }
     }
 
