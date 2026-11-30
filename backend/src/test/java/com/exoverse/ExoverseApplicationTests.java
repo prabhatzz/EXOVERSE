@@ -33,9 +33,12 @@ class ExoverseApplicationTests {
     private Flyway flyway;
 
     @Test
-    void contextLoadsAndFlywayInitializesWithoutDomainMigrations() {
+    void contextLoadsAndFlywayAppliesTheCoreSchemaMigration() {
         assertThat(flyway).isNotNull();
-        assertThat(flyway.info().all()).isEmpty();
+        assertThat(flyway.info().pending()).isEmpty();
+        assertThat(flyway.info().applied())
+                .extracting(migration -> migration.getVersion().getVersion())
+                .startsWith("1");
     }
 
     @Test
