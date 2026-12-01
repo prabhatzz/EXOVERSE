@@ -111,6 +111,8 @@ Main content collections: Exoplanets & Search for Life; Black Holes & Extreme Ob
 | FR-31 | Measurement display: a topic page shows one primary value per property, a link to all measurements with their references, "Studies differ" where uncertainties do not overlap, "Updated" for recent revisions, and never an average of different studies | R1 | New (from Blueprint v0.3) |
 | FR-32 | Research status: a topic or claim may carry a separate status "Under investigation" meaning active research or review is ongoing; it is independent of the evidence label | R1 | New (your decision 1) |
 
+> **Pending amendment note (FR-03, FR-31; not yet normative):** a visitor-first topic-page presentation ("Simple by default. Scientific depth on demand.") is proposed in `docs/UI_UX_REFERENCE.md`, section "Visitor-First Topic Pages". It would present curated plain-language facts first and keep the FR-31 measurement display (primary value, "Studies differ", "Updated", no averaging) in a collapsed "Explore the Science" section. FR-03 and FR-31 wording and IDs are unchanged until a deliberate SRS revision.
+
 ### 5.2 Machine-learning Labs (Release 2)
 
 The ML scope is exactly three Labs. Each is a visual experience, not a notebook.
@@ -163,6 +165,8 @@ Use a shared Topic model for planets, stars, galaxies, phenomena, theories, miss
 | MlAnomalyEvent | channel, start and end step, peak score, threshold, labelled anomaly type where known | New |
 | ResearchPaper | source, identifier or DOI, title, authors, publication date, venue, peer-reviewed or preprint status, abstract, licence note, retrieval date, URL | New |
 | AI usage records | request log (no raw IP), explanation level, outcome, token counts, estimated cost; monthly spend ledger | New |
+
+> **Pending amendment note (section 6; not yet normative):** the visitor-first direction may need a curated-fact content structure per topic (fact type, plain sentence, comparison reference, assumptions, link to the backing measurement; any certainty wording is derived from existing value kind and evidence label) and reviewed reference constants. None is part of the content model above; see Blueprint v0.4 section 8.4, Q17, and `docs/UI_UX_REFERENCE.md`.
 
 ### 6.1 Scientific data policy
 

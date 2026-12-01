@@ -455,8 +455,9 @@ Confirmed by you in the Scope Alignment review (C8 to C20 match SRS v2). Bluepri
 | Q14 | Which embedding and answer models, chosen by evaluation within the budget | M13 |
 | Q15 | How many items per Lab are curated for display | M12, M15, M16 |
 | Q16 | Where private artifacts live: private S3 prefix (recommended) or another store | M12 |
+| Q17 | Curated-fact content model and API for the visitor-first topic page (see `UI_UX_REFERENCE.md`, "Visitor-First Topic Pages"): structured facts per topic (fact type, visitor-friendly sentence, comparison reference, assumptions), link to the backing measurement, source-of-truth rule against drift, reviewed Earth, Neptune and Jupiter reference constants, image class on `MediaDto`, hand-written and reviewed versus controlled-template authoring, and the rules for deriving the visitor certainty indicator from the existing `value_kind` and `evidence_label`. The indicator is derived, not stored; no new independent confidence field or classification is approved. Proposal only; no schema, DTO, endpoint or milestone change | Blocks topic-page frontend implementation until the content model and API requirements are decided; does not block unrelated M0 to M8 work. Advanced comparisons align with M6 and M7 |
 
-Q7 to Q11 from SRS v2 remain as listed there. Nothing blocks writing code for M0 to M8.
+Q7 to Q11 from SRS v2 remain as listed there. Nothing blocks writing code for M0 to M8, except that Q17 must be decided before topic-page frontend implementation.
 
 ### 8.5 Provider note
 
