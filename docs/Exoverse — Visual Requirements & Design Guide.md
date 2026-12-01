@@ -86,6 +86,8 @@ These are starting tokens, not fixed branding. Verify contrast in implementation
 - (Added) An "Ask about this topic" control opens the assistant panel (section 13). It is a quiet text button near the section navigation, not a floating chat bubble.
 - (Added) Where a Lab has a result for this topic, one understated link to it appears under Related topics. It never sits in the hero.
 
+> **Pending amendment (not yet normative):** a visitor-first presentation of key facts, "Imagine This World" fact cards, interactive comparisons and a collapsed-by-default "Explore the Science" section is proposed in `UI_UX_REFERENCE.md`, section "Visitor-First Topic Pages". The requirement above is unchanged until the guide is next revised. The value-kind markers and uncertainty remain required in the detailed view.
+
 ## 6. Experiences and spacecraft visual requirements
 
 - The Experiences landing page should feel like a curated mission gallery, not a tool dashboard.

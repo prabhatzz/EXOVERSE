@@ -47,6 +47,16 @@ The authoritative documents are in `docs/` as Markdown files. Use these exact fi
   - Monitoring and load testing
 - Follow its milestone alignment (M3 schema/API efficiency, M4 search/pagination/relationships, M5 ingestion, M6 3D optimization, M7 frontend performance/accessibility, M8 AWS/CDN/media/monitoring/load testing). Do not pull future-milestone infrastructure (such as Redis, S3, CloudFront, load balancing, or distributed caching) into earlier milestones without measured justification.
 
+## Code Quality and Performance Standards
+- Remove genuinely unused and duplicate code, but only after checking references, including framework conventions, dependency injection, reflection and runtime registration.
+- Avoid unnecessary functions, function calls, database queries and API requests. Fetch only what is currently needed and reuse results when safe.
+- Avoid redundant React renders, effects, state updates and calculations.
+- Prefer simple, readable, maintainable implementations. Reuse existing utilities; avoid unnecessary dependencies, layers and abstractions.
+- Never weaken validation, security, scientific provenance or error handling for performance.
+- Run the relevant tests and builds after code changes, and inspect the diff for accidental behaviour changes.
+- Optimize based on evidence (measurement), not assumptions. Use caching or memoization only when justified and with correct invalidation.
+- Do not perform unrelated cleanup during documentation-only tasks.
+
 ## Scientific honesty (a product rule, not just a feature)
 - Keep these separate everywhere: the evidence label (Observed, Established, Theoretical, Hypothesis, Speculative), the research status ("Under investigation"), the image class (observed, visualization, artist's impression), and the value kind (measured, derived, estimated, theoretical, model-predicted).
 - Every published number needs a source, a unit and a stored uncertainty where one exists.
