@@ -291,6 +291,8 @@ Papers are fetched through the existing provider and ingestion path, staged, rev
 
 v0.3 conventions are unchanged (versioned /api/v1, DTOs not entities, consistent error shape, pagination, OpenAPI). This section lists only what is added or amended.
 
+> **Performance and scalability guidance.** For cross-milestone performance, query design, caching, media delivery, 3D rendering, observability and load-testing principles (distinguishing the current baseline from recommended M8+ target infrastructure), see [EXOVERSE_PERFORMANCE_AND_SCALABILITY.md](EXOVERSE_PERFORMANCE_AND_SCALABILITY.md).
+
 ### 6.1 API additions
 
 | Endpoint | Auth | Arrives | Purpose |
