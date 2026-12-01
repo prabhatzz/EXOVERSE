@@ -16,6 +16,7 @@ The authoritative documents are in `docs/` as Markdown files. Use these exact fi
 - `docs/Exoverse — Homepage Visual Breakdown.md` (Homepage Visual Breakdown v0.2)
 - `docs/Exoverse — Visual Requirements & Design Guide.md` (Visual Requirements & Design Guide v2.0)
 - `docs/Exoverse — Scope Alignment ML, AI Assistant and Roadmap.md` (Scope Alignment v0.1, working draft — not an approved strategy)
+- `docs/EXOVERSE_PERFORMANCE_AND_SCALABILITY.md` (Performance and Scalability Architecture — engineering guidance for current and future milestones; distinguishes current baseline from target M8+ infrastructure and proposed targets)
 - Blueprint v0.4 is delta-style: sections marked "Unchanged" refer to Blueprint v0.3, which is not in this repo. If you need a v0.3 detail that is unavailable, STOP and ask me. Do not invent missing requirements or architecture.
 - If code and docs disagree, stop and tell me. Do not invent scope.
 - ML scope is exactly three Labs (Exoplanet Finder, Mars Rover Terrain Segmentation, Spacecraft Anomaly Detection) plus the AI Astronomy Research Assistant. Nothing else.
@@ -32,6 +33,19 @@ The authoritative documents are in `docs/` as Markdown files. Use these exact fi
 - No overengineering. Build the smallest thing that meets the milestone's exit check.
 - Include tests with the code. Use JUnit 5 and Mockito for the backend.
 - Commit in small steps with clear messages. Never commit secrets, `.env` files, or large data or model files.
+
+## Performance and scalability
+- Consult `docs/EXOVERSE_PERFORMANCE_AND_SCALABILITY.md` when implementing:
+  - Backend APIs
+  - Database queries
+  - Frontend components
+  - Search and pagination
+  - Image and media delivery
+  - 3D rendering
+  - Caching
+  - AWS infrastructure
+  - Monitoring and load testing
+- Follow its milestone alignment (M3 schema/API efficiency, M4 search/pagination/relationships, M5 ingestion, M6 3D optimization, M7 frontend performance/accessibility, M8 AWS/CDN/media/monitoring/load testing). Do not pull future-milestone infrastructure (such as Redis, S3, CloudFront, load balancing, or distributed caching) into earlier milestones without measured justification.
 
 ## Scientific honesty (a product rule, not just a feature)
 - Keep these separate everywhere: the evidence label (Observed, Established, Theoretical, Hypothesis, Speculative), the research status ("Under investigation"), the image class (observed, visualization, artist's impression), and the value kind (measured, derived, estimated, theoretical, model-predicted).
