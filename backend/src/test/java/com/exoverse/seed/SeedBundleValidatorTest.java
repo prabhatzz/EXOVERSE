@@ -165,7 +165,7 @@ class SeedBundleValidatorTest {
     @Test
     void aNegativeUncertaintyMagnitudeIsRefused() {
         assertRejected(b -> {
-            b.measurement(0).put("uncertaintyMinus", "-0.012");
+            b.measurement(0).put("uncertaintyMinus", "-0.0625");
             b.rehash(b.measurement(0));
         }, "non-negative magnitudes");
     }
@@ -275,6 +275,146 @@ class SeedBundleValidatorTest {
             Map<String, Object> event = ((List<Map<String, Object>>) b.topic().get("events")).get(0);
             event.put("year", null);
         }, "needs a year or a date");
+    }
+
+    // ---- column lengths and decimal precision (L4) --------------------------------------------
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> firstEvent(Bundle b) {
+        return ((List<Map<String, Object>>) b.topic().get("events")).get(0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> aliases(Bundle b) {
+        return (List<String>) b.topic().get("aliases");
+    }
+
+    @Test
+    void aValueThatDoesNotFitItsColumnIsRefusedBeforeAnyStatementRuns() {
+        assertRejected(b -> b.topic().put("name", "n".repeat(256)),
+                "topic.name is 256 characters but the column holds at most 255");
+        assertRejected(b -> b.topic().put("shortDescription", "s".repeat(501)),
+                "topic.short_description is 501 characters");
+        assertRejected(b -> b.topic().put("researchStatusNote", "r".repeat(256)),
+                "topic.research_status_note is 256 characters");
+        assertRejected(b -> aliases(b).add("a".repeat(256)), "topic_alias.alias is 256 characters");
+        assertRejected(b -> firstEvent(b).put("description", "e".repeat(1001)),
+                "discovery_event.description is 1001 characters");
+        assertRejected(b -> b.source(0).put("title", "t".repeat(501)), "source.title is 501 characters");
+        assertRejected(b -> b.source(0).put("referenceLabel", "l".repeat(121)), "source.reference_label is 121");
+        assertRejected(b -> b.property("synthetic_radius").put("label", "p".repeat(121)),
+                "property_definition.label is 121 characters");
+        assertRejected(b -> b.list("categories").get(0).put("name", "c".repeat(121)), "category.name is 121");
+        assertRejected(b -> {
+            b.measurement(0).put("selectionNote", "x".repeat(501));
+        }, "topic_measurement.selection_note is 501 characters");
+        assertRejected(b -> b.measurement(0).put("originalValue", "9".repeat(101)),
+                "topic_measurement.original_value is 101 characters");
+        assertRejected(b -> b.measurement(0).put("originalUnit", "u".repeat(61)),
+                "topic_measurement.original_unit is 61 characters");
+    }
+
+    @Test
+    void aLongDescriptionIsMeasuredInBytesBecauseItIsATextColumn() {
+        // 32768 two-byte characters is 65536 bytes: one byte over TEXT's 65535
+        assertRejected(b -> b.topic().put("longDescription", "é".repeat(32768)),
+                "topic.long_description is 65536 bytes");
+        assertThat(problemsAfter(b -> b.topic().put("longDescription", "é".repeat(32767)))).isEmpty();
+    }
+
+    @Test
+    void valuesExactlyAtTheLimitAreAcceptedAndVarcharCountsCharactersNotBytes() {
+        assertThat(problemsAfter(b -> {
+            b.topic().put("name", "é".repeat(255)); // 510 bytes, 255 characters
+            b.topic().put("shortDescription", "😀".repeat(500)); // 500 code points, 2000 bytes
+            b.measurement(0).put("selectionNote", "x".repeat(500));
+        })).isEmpty();
+    }
+
+    @Test
+    void aDecimalThatMysqlWouldRoundOrRejectIsRefusedSoStoredValueAndHashAgree() {
+        assertRejected(b -> {
+            b.measurement(2).put("valueNumber", "0.12345678901"); // 11 decimal places
+            b.rehash(b.measurement(2));
+        }, "more than 10 decimal places");
+        assertRejected(b -> {
+            b.measurement(2).put("valueNumber", "123456789012345"); // 15 integer digits
+            b.rehash(b.measurement(2));
+        }, "more than 14 integer digits");
+        assertRejected(b -> {
+            b.measurement(0).put("uncertaintyPlus", "0.00000000001");
+            b.rehash(b.measurement(0));
+        }, "uncertaintyPlus has more than 10 decimal places");
+    }
+
+    @Test
+    void decimalsAtTheEdgeOfTheColumnAndTrailingZerosAreAccepted() {
+        assertThat(problemsAfter(b -> {
+            b.measurement(2).put("valueNumber", "12345678901234.1234567890"); // 14 + 10, last zero is not significant
+            b.rehash(b.measurement(2));
+            b.measurement(1).put("uncertaintyPlus", "0.5000000000000"); // zeros beyond the 10th place
+            b.measurement(1).put("uncertaintyMinus", "0.5000000000000");
+            b.rehash(b.measurement(1));
+        })).isEmpty();
+    }
+
+    // ---- collisions MySQL's collation would treat as duplicates (L4) --------------------------
+
+    @Test
+    void aliasesThatDifferOnlyInCaseOrAccentsAreRefusedAsTheDatabaseWouldTreatThemAsOne() {
+        assertRejected(b -> aliases(b).add("synthetic world"), "differ only in case or accents");
+        assertRejected(b -> aliases(b).add("SYNTHETIC WORLD"), "differ only in case or accents");
+        assertRejected(b -> {
+            aliases(b).add("Café");
+            aliases(b).add("Cafe");
+        }, "'Café' and 'Cafe' differ only in case or accents");
+        assertRejected(b -> aliases(b).add("Synthetic World"), "duplicate alias 'Synthetic World'");
+    }
+
+    @Test
+    void genuinelyDifferentAliasesAreAccepted() {
+        assertThat(problemsAfter(b -> {
+            aliases(b).add("Synthetic World b");
+            aliases(b).add("synthetic-1");
+        })).isEmpty();
+    }
+
+    @Test
+    void eventsThatDifferOnlyInCaseOrAccentsOrRepeatAreRefused() {
+        assertRejected(b -> {
+            Map<String, Object> copy = new java.util.LinkedHashMap<>(firstEvent(b));
+            copy.put("description", "A SYNTHETIC EVENT");
+            ((List<Map<String, Object>>) b.topic().get("events")).add(copy);
+        }, "the same year, type and description");
+        assertRejected(b -> ((List<Map<String, Object>>) b.topic().get("events")).add(
+                new java.util.LinkedHashMap<>(firstEvent(b))), "the same year, type and description");
+        assertThat(problemsAfter(b -> {
+            Map<String, Object> other = new java.util.LinkedHashMap<>(firstEvent(b));
+            other.put("description", "A different synthetic event");
+            ((List<Map<String, Object>>) b.topic().get("events")).add(other);
+        })).isEmpty();
+    }
+
+    // ---- origin blocks ------------------------------------------------------------------------
+
+    @Test
+    void aFixtureOriginMustNameTheFileTheRecordAndTheField() {
+        assertRejected(b -> ((Map<String, Object>) b.measurement(1).get("origin")).put("record", null),
+                "names the fixtureFile, the record (its refstr) and the field");
+        assertRejected(b -> ((Map<String, Object>) b.measurement(1).get("origin")).put("fixtureFile", null),
+                "names the fixtureFile, the record (its refstr) and the field");
+        assertRejected(b -> ((Map<String, Object>) b.measurement(1).get("origin")).put("field", null),
+                "names the fixtureFile, the record (its refstr) and the field");
+        assertRejected(b -> ((Map<String, Object>) b.measurement(1).get("origin")).put("reason", "why"),
+                "a fixture origin has no paper location or reason");
+    }
+
+    @Test
+    void aPaperOriginNamesNoFixtureFileRecordOrField() {
+        assertRejected(b -> ((Map<String, Object>) b.measurement(0).get("origin")).put("field", "pl_rade"),
+                "a paper origin names no fixture file, record or field");
+        assertRejected(b -> ((Map<String, Object>) b.measurement(0).get("origin")).put("record", "REF"),
+                "a paper origin names no fixture file, record or field");
     }
 
     @Test

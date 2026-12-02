@@ -16,11 +16,14 @@ import com.exoverse.topics.domain.UnidentifiableSourceException;
 import com.exoverse.topics.domain.ValueType;
 import com.exoverse.topics.domain.VerificationStatus;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -39,7 +42,46 @@ public final class SeedBundleValidator {
     private static final Pattern PROPERTY_KEY = Pattern.compile("^[a-z0-9_]{1,80}$");
     private static final Pattern HEX64 = Pattern.compile("^[0-9a-f]{64}$");
 
+    /**
+     * Column sizes from {@code V1__core_schema.sql}, so a value that would not fit is refused
+     * before any statement runs. VARCHAR sizes count characters; {@code topic.long_description}
+     * is a TEXT column measured in UTF-8 bytes. A database test compares this table with the
+     * migrated schema, so it cannot drift silently.
+     */
+    static final Map<String, Integer> COLUMN_LIMITS = Map.ofEntries(
+            Map.entry("category.slug", 120), Map.entry("category.name", 120),
+            Map.entry("property_definition.property_key", 80), Map.entry("property_definition.label", 120),
+            Map.entry("property_definition.canonical_unit", 60), Map.entry("property_definition.description", 500),
+            Map.entry("source.reference_label", 120), Map.entry("source.title", 500),
+            Map.entry("source.publisher", 255), Map.entry("source.doi", 255), Map.entry("source.arxiv_id", 40),
+            Map.entry("source.url", 1000), Map.entry("source.license_note", 500),
+            Map.entry("topic.slug", 120), Map.entry("topic.name", 255), Map.entry("topic.short_description", 500),
+            Map.entry("topic.long_description", 65535), Map.entry("topic.research_status_note", 255),
+            Map.entry("topic_alias.alias", 255), Map.entry("discovery_event.description", 1000),
+            Map.entry("topic_measurement.unit", 60), Map.entry("topic_measurement.value_text", 500),
+            Map.entry("topic_measurement.original_value", 100), Map.entry("topic_measurement.original_unit", 60),
+            Map.entry("topic_measurement.selection_note", 500));
+
+    /** Columns whose limit is in bytes rather than characters. */
+    private static final Set<String> BYTE_LIMITED = Set.of("topic.long_description");
+
+    /** topic_measurement numbers are DECIMAL(24, 10): at most 14 integer digits and 10 decimal places. */
+    static final int DECIMAL_SCALE = 10;
+    static final int DECIMAL_INTEGER_DIGITS = 14;
+
     private SeedBundleValidator() {
+    }
+
+    /**
+     * An approximation of MySQL's {@code utf8mb4_0900_ai_ci} comparison (accent- and
+     * case-insensitive): two strings with the same key are the same value to a unique index.
+     * It catches case and accent differences; a rarer collation equivalence it misses is still
+     * stopped by the database's unique key and rolls the run back. A database test checks it
+     * against the real collation.
+     */
+    static String collationKey(String text) {
+        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
     }
 
     /** @throws SeedBundleException listing every problem found */
@@ -76,6 +118,9 @@ public final class SeedBundleValidator {
             if (!TOPIC_SLUG.matcher(category.slug()).matches()) {
                 errors.add("category slug '" + category.slug() + "' must match ^[a-z0-9-]{1,120}$");
             }
+            String what = "category '" + category.slug() + "'";
+            limit(errors, what, "category.slug", category.slug());
+            limit(errors, what, "category.name", category.name());
         }
         for (Property property : bundle.properties()) {
             checkProperty(errors, property);
@@ -125,6 +170,10 @@ public final class SeedBundleValidator {
 
     private static void checkProperty(List<String> errors, Property property) {
         String label = "property '" + property.key() + "'";
+        limit(errors, label, "property_definition.property_key", property.key());
+        limit(errors, label, "property_definition.label", property.label());
+        limit(errors, label, "property_definition.canonical_unit", property.canonicalUnit());
+        limit(errors, label, "property_definition.description", property.description());
         if (!PROPERTY_KEY.matcher(property.key()).matches()) {
             errors.add(label + ": key must match ^[a-z0-9_]{1,80}$");
         }
@@ -138,6 +187,13 @@ public final class SeedBundleValidator {
 
     private static void checkSource(List<String> errors, Source source) {
         String label = "source '" + source.referenceLabel() + "'";
+        limit(errors, label, "source.reference_label", source.referenceLabel());
+        limit(errors, label, "source.title", source.title());
+        limit(errors, label, "source.publisher", source.publisher());
+        limit(errors, label, "source.doi", source.doi());
+        limit(errors, label, "source.arxiv_id", source.arxivId());
+        limit(errors, label, "source.url", source.url());
+        limit(errors, label, "source.license_note", source.licenseNote());
         if ((source.publishedOn() == null) != (source.publishedOnPrecision() == null)) {
             errors.add(label + ": publishedOn and publishedOnPrecision must both be present or both absent");
         }
@@ -155,6 +211,11 @@ public final class SeedBundleValidator {
     private static void checkTopic(List<String> errors, Topic topic, Map<String, Category> categories,
             Map<String, Source> sources) {
         String label = "topic '" + topic.slug() + "'";
+        limit(errors, label, "topic.slug", topic.slug());
+        limit(errors, label, "topic.name", topic.name());
+        limit(errors, label, "topic.short_description", topic.shortDescription());
+        limit(errors, label, "topic.long_description", topic.longDescription());
+        limit(errors, label, "topic.research_status_note", topic.researchStatusNote());
         if (!TOPIC_SLUG.matcher(topic.slug()).matches()) {
             errors.add(label + ": slug must match ^[a-z0-9-]{1,120}$");
         }
@@ -167,10 +228,15 @@ public final class SeedBundleValidator {
         if (topic.researchStatusNote() != null && topic.researchStatus() == com.exoverse.topics.domain.ResearchStatus.NONE) {
             errors.add(label + ": a research status note needs a research status other than NONE");
         }
-        Set<String> aliases = new HashSet<>();
+        Map<String, String> aliases = new HashMap<>();
         for (String alias : topic.aliases()) {
-            if (!aliases.add(alias)) {
+            limit(errors, label, "topic_alias.alias", alias);
+            String earlier = aliases.put(collationKey(alias), alias);
+            if (earlier != null && earlier.equals(alias)) {
                 errors.add(label + ": duplicate alias '" + alias + "'");
+            } else if (earlier != null) {
+                errors.add(label + ": aliases '" + earlier + "' and '" + alias + "' differ only in case or accents, "
+                        + "which MySQL's collation treats as the same value");
             }
         }
         Set<String> listed = new HashSet<>();
@@ -180,8 +246,17 @@ public final class SeedBundleValidator {
             }
             requireVerifiedSource(errors, label + " lists", identity, sources);
         }
+        Map<String, String> eventKeys = new HashMap<>();
         for (Event event : topic.events()) {
             String eventLabel = label + " event '" + event.description() + "'";
+            limit(errors, eventLabel, "discovery_event.description", event.description());
+            // the loader finds an event by (year, type, description), compared like the database does
+            String key = event.year() + "|" + event.type() + "|" + collationKey(event.description());
+            String earlierEvent = eventKeys.put(key, event.description());
+            if (earlierEvent != null) {
+                errors.add(eventLabel + ": the same year, type and description as '" + earlierEvent
+                        + "' (a duplicate, or a difference only in case or accents)");
+            }
             if (event.year() == null && event.date() == null) {
                 errors.add(eventLabel + ": needs a year or a date");
             }
@@ -224,6 +299,14 @@ public final class SeedBundleValidator {
     }
 
     private static void checkValues(List<String> errors, String label, Measurement m, Property property) {
+        limit(errors, label, "topic_measurement.unit", m.unit());
+        limit(errors, label, "topic_measurement.value_text", m.valueText());
+        limit(errors, label, "topic_measurement.original_value", m.originalValue());
+        limit(errors, label, "topic_measurement.original_unit", m.originalUnit());
+        limit(errors, label, "topic_measurement.selection_note", m.selectionNote());
+        decimalFits(errors, label, "valueNumber", m.valueNumber());
+        decimalFits(errors, label, "uncertaintyPlus", m.uncertaintyPlus());
+        decimalFits(errors, label, "uncertaintyMinus", m.uncertaintyMinus());
         boolean hasNumber = m.valueNumber() != null;
         boolean hasText = m.valueText() != null;
         if (hasNumber == hasText) {
@@ -288,8 +371,12 @@ public final class SeedBundleValidator {
         SeedBundle.Origin origin = m.origin();
         switch (origin.type()) {
             case "fixture" -> {
-                if (origin.field() == null) {
-                    errors.add(label + ": a fixture origin names the fixture field");
+                if (origin.fixtureFile() == null || origin.record() == null || origin.field() == null) {
+                    errors.add(label + ": a fixture origin names the fixtureFile, the record (its refstr) and the "
+                            + "field, so the value can be checked against the committed fixture");
+                }
+                if (origin.location() != null || origin.reason() != null) {
+                    errors.add(label + ": a fixture origin has no paper location or reason");
                 }
                 if (m.rawSha256() == null || !HEX64.matcher(m.rawSha256()).matches()) {
                     errors.add(label + ": a fixture row needs rawSha256 (64 lowercase hex characters)");
@@ -302,6 +389,9 @@ public final class SeedBundleValidator {
                 if (origin.location() == null || origin.reason() == null) {
                     errors.add(label + ": a paper origin needs the location in the paper and the reason it differs"
                             + " from the archive");
+                }
+                if (origin.fixtureFile() != null || origin.record() != null || origin.field() != null) {
+                    errors.add(label + ": a paper origin names no fixture file, record or field");
                 }
                 if (m.rawSha256() != null || m.retrievedAt() != null) {
                     errors.add(label + ": a paper-sourced row has no archive checksum or retrieval time");
@@ -325,6 +415,35 @@ public final class SeedBundleValidator {
     }
 
     // ---- helpers ------------------------------------------------------------------------------
+
+    private static void limit(List<String> errors, String what, String column, String value) {
+        if (value == null) {
+            return;
+        }
+        boolean bytes = BYTE_LIMITED.contains(column);
+        int size = bytes ? value.getBytes(StandardCharsets.UTF_8).length : value.codePointCount(0, value.length());
+        int limit = COLUMN_LIMITS.get(column);
+        if (size > limit) {
+            errors.add(what + ": " + column + " is " + size + (bytes ? " bytes" : " characters")
+                    + " but the column holds at most " + limit);
+        }
+    }
+
+    /** MySQL rounds extra decimal places silently, which would store a different number than the hash covers. */
+    private static void decimalFits(List<String> errors, String what, String name, BigDecimal value) {
+        if (value == null) {
+            return;
+        }
+        BigDecimal stripped = value.stripTrailingZeros();
+        if (stripped.scale() > DECIMAL_SCALE) {
+            errors.add(what + ": " + name + " has more than " + DECIMAL_SCALE
+                    + " decimal places; MySQL would round it silently");
+        }
+        int integerDigits = stripped.precision() - stripped.scale();
+        if (integerDigits > DECIMAL_INTEGER_DIGITS) {
+            errors.add(what + ": " + name + " has more than " + DECIMAL_INTEGER_DIGITS + " integer digits");
+        }
+    }
 
     private static <T> Map<String, T> index(List<String> errors, String what, List<T> items,
             java.util.function.Function<T, String> key) {

@@ -55,13 +55,17 @@ class SeedMainTest {
         return bundle.write(directory.resolve("bundle"));
     }
 
+    private String fixtures() {
+        return SeedTestFixtures.write(directory.resolve("fixtures")).toString();
+    }
+
     private int measurements() {
         return jdbc.queryForObject("SELECT COUNT(*) FROM topic_measurement", Integer.class);
     }
 
     @Test
     void withoutApplyTheRunIsAReadOnlyDryRun() {
-        Result result = run(env(), "--bundle", validBundle().toString(), "--allow-remote");
+        Result result = run(env(), "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--allow-remote");
 
         assertThat(result.exit()).isZero();
         assertThat(result.out()).contains("dry run").contains("DRY RUN (nothing was written)");
@@ -73,12 +77,12 @@ class SeedMainTest {
     void applyWritesAndAnImmediateSecondApplyChangesNothing() {
         Path bundle = validBundle();
 
-        Result first = run(env(), "--bundle", bundle.toString(), "--apply", "--allow-remote");
+        Result first = run(env(), "--bundle", bundle.toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
         assertThat(first.exit()).isZero();
         assertThat(first.out()).contains("APPLIED").contains("(APPLY)");
         assertThat(measurements()).isEqualTo(4);
 
-        Result second = run(env(), "--bundle", bundle.toString(), "--apply", "--allow-remote");
+        Result second = run(env(), "--bundle", bundle.toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
         assertThat(second.exit()).isZero();
         assertThat(second.out()).contains("inserted 0");
         assertThat(measurements()).isEqualTo(4);
@@ -95,6 +99,35 @@ class SeedMainTest {
         assertThat(result.exit()).isEqualTo(1);
         assertThat(result.err()).contains("SEED REJECTED").contains("must be VERIFIED");
         assertThat(measurements()).isZero();
+    }
+
+    @Test
+    void aFixtureMismatchExitsWithOneAndWritesNothing() {
+        Bundle bundle = SeedTestBundles.valid();
+        bundle.measurement(1).put("valueNumber", "888.6"); // the synthetic fixture says 888.5
+        bundle.rehash(bundle.measurement(1));
+        Path path = bundle.write(directory.resolve("mismatch"));
+
+        Result result = run(env(), "--bundle", path.toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
+
+        assertThat(result.exit()).isEqualTo(1);
+        assertThat(result.err()).contains("SEED REJECTED").contains("disagrees with the committed fixture");
+        assertThat(measurements()).isZero();
+    }
+
+    @Test
+    void aMissingFixtureDirectoryRejectsABundleWithFixtureRows() {
+        Result result = run(env(), "--bundle", validBundle().toString(), "--fixtures",
+                directory.resolve("no-fixtures").toString(), "--apply", "--allow-remote");
+
+        assertThat(result.exit()).isEqualTo(1);
+        assertThat(result.err()).contains("cannot read the fixture or its metadata");
+        assertThat(measurements()).isZero();
+    }
+
+    @Test
+    void theFixturesOptionNeedsADirectory() {
+        assertThat(run(env(), "--bundle", validBundle().toString(), "--fixtures").exit()).isEqualTo(2);
     }
 
     @Test
@@ -126,7 +159,7 @@ class SeedMainTest {
 
     @Test
     void thePasswordIsNeverPrinted() {
-        Result result = run(env(), "--bundle", validBundle().toString(), "--apply", "--allow-remote");
+        Result result = run(env(), "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
 
         assertThat(result.out() + result.err()).doesNotContain(dataSource.getPassword());
     }

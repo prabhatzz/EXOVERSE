@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
  *
  * <pre>
  *   --bundle &lt;directory&gt;   required: the folder holding bundle.json and measurements.json
+ *   --fixtures &lt;directory&gt; the committed archive fixtures that fixture-origin rows are checked
+ *                         against (default: src/test/resources/fixtures/nasa)
  *   --apply               write to the database (without it, the run is a read-only dry run)
  *   --allow-remote        permit a database host other than localhost
  * </pre>
@@ -32,6 +34,8 @@ public final class SeedMain {
 
     private static final Pattern JDBC_MYSQL = Pattern.compile("^jdbc:mysql://(\\[[^\\]]+\\]|[^/:?]+)(?::(\\d+))?/([^?]*).*$");
     private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]", "::1");
+    /** The committed archive fixtures, relative to backend/ where the loader is run. */
+    static final String DEFAULT_FIXTURE_DIRECTORY = "src/test/resources/fixtures/nasa";
 
     private SeedMain() {
     }
@@ -43,6 +47,7 @@ public final class SeedMain {
     /** The whole run, with its inputs and outputs passed in so tests can call it. */
     public static int run(String[] args, Map<String, String> env, PrintStream out, PrintStream err) {
         String bundleDirectory = null;
+        String fixtureDirectory = DEFAULT_FIXTURE_DIRECTORY;
         boolean apply = false;
         boolean allowRemote = false;
         for (int i = 0; i < args.length; i++) {
@@ -52,6 +57,12 @@ public final class SeedMain {
                         return usage(err, "--bundle needs a directory");
                     }
                     bundleDirectory = args[++i];
+                }
+                case "--fixtures" -> {
+                    if (i + 1 >= args.length) {
+                        return usage(err, "--fixtures needs a directory");
+                    }
+                    fixtureDirectory = args[++i];
                 }
                 case "--apply" -> apply = true;
                 case "--allow-remote" -> allowRemote = true;
@@ -87,7 +98,7 @@ public final class SeedMain {
         try {
             SeedBundle bundle = SeedBundleReader.read(directory);
             try (Connection connection = DriverManager.getConnection(url, user, password)) {
-                SeedLoader loader = new SeedLoader(connection);
+                SeedLoader loader = new SeedLoader(connection, Path.of(fixtureDirectory));
                 SeedReport report = apply ? loader.apply(bundle) : loader.plan(bundle);
                 out.print(report.format());
             }
@@ -103,7 +114,7 @@ public final class SeedMain {
 
     private static int usage(PrintStream err, String message) {
         err.println("Usage error: " + message);
-        err.println("Usage: SeedMain --bundle <directory> [--apply] [--allow-remote]");
+        err.println("Usage: SeedMain --bundle <directory> [--fixtures <directory>] [--apply] [--allow-remote]");
         err.println("Environment: DB_URL, DB_USERNAME, DB_PASSWORD (required, no defaults)");
         return 2;
     }

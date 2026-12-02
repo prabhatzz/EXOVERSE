@@ -8,6 +8,10 @@ import com.exoverse.seed.SeedBundle.Source;
 import com.exoverse.seed.SeedBundle.Topic;
 import com.exoverse.topics.domain.SourceIdentity;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -19,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +36,9 @@ import java.util.Objects;
  * <p>An apply run:
  *
  * <ol>
- *   <li>validates the bundle (no database writes);
- *   <li>takes a named lock so two runs cannot overlap;
+ *   <li>validates the bundle and cross-checks fixture-origin rows against the committed fixture
+ *       (no database access at all);
+ *   <li>takes a named lock, scoped to the target database, so two runs against it cannot overlap;
  *   <li>runs every insert on one connection in <b>one transaction</b>, using DML only (a DDL
  *       statement would end a MySQL transaction implicitly);
  *   <li>inserts each row by its natural key: absent rows are inserted, identical rows are
@@ -49,17 +55,64 @@ import java.util.Objects;
  */
 public final class SeedLoader {
 
-    private static final String LOCK_NAME = "exoverse_seed";
+    private static final String LOCK_PREFIX = "exoverse_seed:";
+    /** MySQL rejects a named lock longer than 64 characters. */
+    private static final int MAX_LOCK_NAME = 64;
 
     private final Connection connection;
+    private final Path fixtureDirectory;
+    private String heldLock;
 
+    /** A loader with no fixtures: a bundle with fixture-origin rows is rejected, never trusted. */
     public SeedLoader(Connection connection) {
+        this(connection, null);
+    }
+
+    /**
+     * @param fixtureDirectory the folder of the committed archive fixtures that fixture-origin
+     *        rows are checked against, or null if there are none
+     */
+    public SeedLoader(Connection connection, Path fixtureDirectory) {
         this.connection = Objects.requireNonNull(connection);
+        this.fixtureDirectory = fixtureDirectory;
+    }
+
+    /**
+     * The named lock for a database. Locks are server-wide in MySQL, so the name carries the
+     * database identity: two databases on one server do not block each other, and two runs
+     * against the same database do. The readable part is shortened and a hash of the full name
+     * keeps it unique, so the result always fits MySQL's 64-character limit.
+     */
+    static String lockName(String database) {
+        String readable = database.replaceAll("[^A-Za-z0-9_]", "_");
+        if (readable.length() > 24) {
+            readable = readable.substring(0, 24);
+        }
+        String name = LOCK_PREFIX + readable + ":" + sha256Prefix(database, 16);
+        if (name.length() > MAX_LOCK_NAME) {
+            throw new IllegalStateException("The lock name is longer than MySQL allows: " + name);
+        }
+        return name;
+    }
+
+    private static String sha256Prefix(String text, int hexCharacters) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest).substring(0, hexCharacters);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is required by the JDK", e);
+        }
+    }
+
+    /** Everything that can be checked without the database, in the order it is cheapest to fail. */
+    private void preflight(SeedBundle bundle) {
+        SeedBundleValidator.validate(bundle);
+        FixtureCrossCheck.validate(bundle, fixtureDirectory);
     }
 
     /** Validates and compares, without writing. */
     public SeedReport plan(SeedBundle bundle) {
-        SeedBundleValidator.validate(bundle);
+        preflight(bundle);
         boolean readOnly = false;
         try {
             readOnly = connection.isReadOnly();
@@ -78,7 +131,7 @@ public final class SeedLoader {
 
     /** Validates, then inserts everything in one transaction, or nothing. */
     public SeedReport apply(SeedBundle bundle) {
-        SeedBundleValidator.validate(bundle);
+        preflight(bundle);
         boolean originalAutoCommit = true;
         boolean locked = false;
         try {
@@ -230,25 +283,43 @@ public final class SeedLoader {
     // ---- lock and rollback --------------------------------------------------------------------
 
     private boolean acquireLock() throws SQLException {
+        String name = lockName(currentDatabase());
         try (PreparedStatement statement = connection.prepareStatement("SELECT GET_LOCK(?, 0)")) {
-            statement.setString(1, LOCK_NAME);
+            statement.setString(1, name);
             try (ResultSet rs = statement.executeQuery()) {
                 rs.next();
                 if (rs.getInt(1) != 1) {
-                    throw new SeedBundleException("Another seed run holds the lock '" + LOCK_NAME
-                            + "'; nothing was changed");
+                    throw new SeedBundleException("Another seed run holds the lock '" + name
+                            + "' for this database; nothing was changed");
                 }
+                heldLock = name;
                 return true;
             }
         }
     }
 
+    /** The database this connection writes to; its identity is part of the lock name. */
+    private String currentDatabase() throws SQLException {
+        try (Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("SELECT DATABASE()")) {
+            rs.next();
+            String database = rs.getString(1);
+            if (database == null || database.isBlank()) {
+                throw new SeedBundleException("The connection has no database selected; the seed needs a target "
+                        + "database to lock");
+            }
+            return database;
+        }
+    }
+
     private void releaseLock() {
         try (PreparedStatement statement = connection.prepareStatement("SELECT RELEASE_LOCK(?)")) {
-            statement.setString(1, LOCK_NAME);
+            statement.setString(1, heldLock);
             statement.executeQuery().close();
         } catch (SQLException ignored) {
             // The lock is released anyway when the session ends.
+        } finally {
+            heldLock = null;
         }
     }
 

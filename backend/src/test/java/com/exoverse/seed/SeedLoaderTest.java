@@ -1,6 +1,5 @@
 package com.exoverse.seed;
 
-import static com.exoverse.seed.SeedTestBundles.FAKE_SHA;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -38,11 +37,13 @@ class SeedLoaderTest {
 
     private DataSource dataSource;
     private JdbcTemplate jdbc;
+    private Path fixtures;
 
     @BeforeEach
     void freshMigratedDatabase() {
         dataSource = MySqlTestDatabase.freshMigratedDataSource();
         jdbc = new JdbcTemplate(dataSource);
+        fixtures = SeedTestFixtures.write(directory.resolve("fixtures"));
     }
 
     // ---- helpers ------------------------------------------------------------------------------
@@ -53,14 +54,19 @@ class SeedLoaderTest {
 
     private SeedReport apply(SeedBundle bundle) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
-            return new SeedLoader(connection).apply(bundle);
+            return new SeedLoader(connection, fixtures).apply(bundle);
         }
     }
 
     private SeedReport plan(SeedBundle bundle) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
-            return new SeedLoader(connection).plan(bundle);
+            return new SeedLoader(connection, fixtures).plan(bundle);
         }
+    }
+
+    /** The name of the database this test's data source points at. */
+    private String databaseName() {
+        return jdbc.queryForObject("SELECT DATABASE()", String.class);
     }
 
     private int count(String table) {
@@ -191,9 +197,9 @@ class SeedLoaderTest {
                 String.class)).isEqualTo("OBSERVED");
 
         Map<String, Object> radius = row("synthetic_radius", true);
-        assertThat((java.math.BigDecimal) radius.get("value_number")).isEqualByComparingTo("0.92");
-        assertThat((java.math.BigDecimal) radius.get("uncertainty_plus")).isEqualByComparingTo("0.013");
-        assertThat((java.math.BigDecimal) radius.get("uncertainty_minus")).isEqualByComparingTo("0.012");
+        assertThat((java.math.BigDecimal) radius.get("value_number")).isEqualByComparingTo("777.25");
+        assertThat((java.math.BigDecimal) radius.get("uncertainty_plus")).isEqualByComparingTo("0.125");
+        assertThat((java.math.BigDecimal) radius.get("uncertainty_minus")).isEqualByComparingTo("0.0625");
         assertThat(radius.get("unit")).isEqualTo("Earth radii");
         assertThat(radius.get("verification_status")).isEqualTo("VERIFIED");
         assertThat(radius.get("publication_status")).isEqualTo("PUBLISHED");
@@ -211,7 +217,7 @@ class SeedLoaderTest {
         assertThat(zero.get("uncertainty_minus")).isNull();
 
         Map<String, Object> fixtureRow = row("synthetic_radius", false);
-        assertThat(fixtureRow.get("raw_sha256")).isEqualTo(FAKE_SHA);
+        assertThat(fixtureRow.get("raw_sha256")).isEqualTo(SeedTestFixtures.SHA256);
         assertThat(fixtureRow.get("retrieved_at")).isNotNull();
         assertThat(fixtureRow.get("primary_guard")).isNull();
 
@@ -287,7 +293,7 @@ class SeedLoaderTest {
 
         try (Connection real = dataSource.getConnection()) {
             Connection failing = failingOnInsert(real, 9);
-            assertThatThrownBy(() -> new SeedLoader(failing).apply(bundle))
+            assertThatThrownBy(() -> new SeedLoader(failing, fixtures).apply(bundle))
                     .isInstanceOf(SeedBundleException.class)
                     .hasMessageContaining("injected failure")
                     .hasMessageContaining("rolled back");
@@ -297,18 +303,29 @@ class SeedLoaderTest {
     }
 
     @Test
-    void aDatabaseErrorOnTheVeryLastInsertRollsBackEverythingBefore() throws Exception {
-        Bundle bundle = SeedTestBundles.valid();
-        // 501 characters do not fit selection_note VARCHAR(500); the bundle checks do not look at this
-        bundle.measurement(3).put("selectionNote", "x".repeat(501));
-        SeedBundle read = bundle.read(directory);
-        Map<String, Object> before = snapshot();
+    void aDatabaseConstraintViolationOnALaterInsertRollsBackTheEarlierInsertsOfThatRun() throws Exception {
+        apply(read(SeedTestBundles.valid()));
+        Map<String, Object> afterFirst = snapshot();
 
-        assertThatThrownBy(() -> apply(read))
+        // A second bundle adds an alias (inserted early) and a DIFFERENT primary for a property that
+        // already has one. Its hash is new, so the loader tries to insert it and the database's
+        // one-primary-per-property key refuses: a constraint error the bundle checks cannot see.
+        Bundle second = SeedTestBundles.valid();
+        @SuppressWarnings("unchecked")
+        List<String> aliases = (List<String>) second.topic().get("aliases");
+        aliases.add("An extra alias");
+        second.measurement(0).put("valueNumber", "999.5");
+        second.rehash(second.measurement(0));
+        SeedBundle bundle = second.read(directory);
+
+        assertThatThrownBy(() -> apply(bundle))
                 .isInstanceOf(SeedBundleException.class)
-                .hasMessageContaining("rolled back");
+                .hasMessageContaining("rolled back")
+                .hasMessageContaining("uk_tm_primary_guard");
 
-        assertNothingWasWritten(before);
+        assertThat(snapshot()).isEqualTo(afterFirst);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM topic_alias WHERE alias = 'An extra alias'",
+                Integer.class)).as("the alias inserted before the failure was rolled back").isZero();
     }
 
     @Test
@@ -318,7 +335,8 @@ class SeedLoaderTest {
 
         try (Connection real = dataSource.getConnection()) {
             Connection dying = dyingAtCommit(real);
-            assertThatThrownBy(() -> new SeedLoader(dying).apply(bundle)).isInstanceOf(SeedBundleException.class);
+            assertThatThrownBy(() -> new SeedLoader(dying, fixtures).apply(bundle))
+                    .isInstanceOf(SeedBundleException.class);
         }
 
         assertNothingWasWritten(before);
@@ -387,21 +405,35 @@ class SeedLoaderTest {
 
     // ---- exclusive run ------------------------------------------------------------------------
 
+    private static boolean getLock(Connection connection, String name) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT GET_LOCK(?, 0)")) {
+            statement.setString(1, name);
+            try (var rs = statement.executeQuery()) {
+                rs.next();
+                return rs.getInt(1) == 1;
+            }
+        }
+    }
+
+    private static void releaseLock(Connection connection, String name) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT RELEASE_LOCK(?)")) {
+            statement.setString(1, name);
+            statement.executeQuery().close();
+        }
+    }
+
     @Test
     void aSecondRunWhileTheLockIsHeldIsRefusedAndChangesNothing() throws Exception {
         SeedBundle bundle = read(SeedTestBundles.valid());
         Map<String, Object> before = snapshot();
+        String lock = SeedLoader.lockName(databaseName());
 
-        try (Connection other = dataSource.getConnection();
-                var statement = other.createStatement()) {
-            try (var rs = statement.executeQuery("SELECT GET_LOCK('exoverse_seed', 0)")) {
-                rs.next();
-                assertThat(rs.getInt(1)).isEqualTo(1);
-            }
+        try (Connection other = dataSource.getConnection()) {
+            assertThat(getLock(other, lock)).isTrue();
             assertThatThrownBy(() -> apply(bundle))
                     .isInstanceOf(SeedBundleException.class)
-                    .hasMessageContaining("holds the lock");
-            statement.executeQuery("SELECT RELEASE_LOCK('exoverse_seed')").close();
+                    .hasMessageContaining("holds the lock '" + lock + "'");
+            releaseLock(other, lock);
         }
 
         assertNothingWasWritten(before);
@@ -409,12 +441,119 @@ class SeedLoaderTest {
     }
 
     @Test
-    void theLockIsReleasedAfterAFailedRun() throws Exception {
-        Bundle conflicting = SeedTestBundles.valid();
-        conflicting.measurement(0).put("selectionNote", "y".repeat(501));
-        assertThatThrownBy(() -> apply(conflicting.read(directory))).isInstanceOf(SeedBundleException.class);
+    void theLockIsReleasedAfterAFailedRunEvenWhileTheFailedConnectionStaysOpen() throws Exception {
+        SeedBundle bundle = read(SeedTestBundles.valid());
 
-        assertThat(apply(read(SeedTestBundles.valid())).inserted()).isEqualTo(15);
+        try (Connection real = dataSource.getConnection()) {
+            Connection failing = failingOnInsert(real, 5);
+            assertThatThrownBy(() -> new SeedLoader(failing, fixtures).apply(bundle))
+                    .isInstanceOf(SeedBundleException.class);
+
+            // the failed run's own session is still open, so only an explicit release frees the lock
+            assertThat(apply(bundle).inserted()).isEqualTo(15);
+        }
+    }
+
+    @Test
+    void theLockNameIdentifiesTheDatabaseAndFitsMySqlsSixtyFourCharacterLimit() throws Exception {
+        String longA = "d".repeat(63) + "a";
+        String longB = "d".repeat(63) + "b";
+
+        assertThat(SeedLoader.lockName("exoverse")).startsWith("exoverse_seed:").hasSizeLessThanOrEqualTo(64);
+        assertThat(SeedLoader.lockName(longA)).hasSizeLessThanOrEqualTo(64);
+        assertThat(SeedLoader.lockName(longA)).as("databases that share a long prefix still get distinct locks")
+                .isNotEqualTo(SeedLoader.lockName(longB));
+        assertThat(SeedLoader.lockName("exoverse")).isEqualTo(SeedLoader.lockName("exoverse"));
+        assertThat(SeedLoader.lockName("exoverse")).isNotEqualTo(SeedLoader.lockName("exoverse_staging"));
+        assertThat(SeedLoader.lockName("odd name;drop")).matches("[A-Za-z0-9_:]+");
+
+        try (Connection connection = dataSource.getConnection()) {
+            String name = SeedLoader.lockName(longA);
+            assertThat(getLock(connection, name)).as("MySQL accepts the longest lock name we generate").isTrue();
+            releaseLock(connection, name);
+        }
+    }
+
+    @Test
+    void twoDatabasesOnTheSameServerDoNotBlockEachOther() throws Exception {
+        DataSource otherDatabase = MySqlTestDatabase.freshMigratedDataSource();
+        String lockOfThisDatabase = SeedLoader.lockName(databaseName());
+        SeedBundle bundle = read(SeedTestBundles.valid());
+
+        try (Connection holder = dataSource.getConnection();
+                Connection other = otherDatabase.getConnection()) {
+            assertThat(getLock(holder, lockOfThisDatabase)).isTrue();
+
+            // a run against the SAME database is refused ...
+            assertThatThrownBy(() -> apply(bundle)).hasMessageContaining("holds the lock");
+            // ... while a run against the other database on the same server is not blocked
+            SeedReport report = new SeedLoader(other, fixtures).apply(bundle);
+
+            assertThat(report.inserted()).isEqualTo(15);
+            assertThat(new JdbcTemplate(otherDatabase).queryForObject("SELECT COUNT(*) FROM topic", Integer.class))
+                    .isEqualTo(1);
+            releaseLock(holder, lockOfThisDatabase);
+        }
+    }
+
+    @Test
+    void aConnectionWithNoDatabaseSelectedIsRefusedBecauseThereIsNothingToLock() throws Exception {
+        String url = ((org.springframework.jdbc.datasource.DriverManagerDataSource) dataSource).getUrl();
+        String serverOnly = url.replaceFirst("/[^/?]+(\\?|$)", "/$1");
+        var noDatabase = new org.springframework.jdbc.datasource.DriverManagerDataSource(serverOnly, "root",
+                ((org.springframework.jdbc.datasource.DriverManagerDataSource) dataSource).getPassword());
+        SeedBundle bundle = read(SeedTestBundles.valid());
+
+        try (Connection connection = noDatabase.getConnection()) {
+            assertThatThrownBy(() -> new SeedLoader(connection, fixtures).apply(bundle))
+                    .isInstanceOf(SeedBundleException.class)
+                    .hasMessageContaining("no database selected");
+        }
+    }
+
+    // ---- the fixture cross-check runs before the database is touched ---------------------------
+
+    /** A connection that fails the test if anything at all is done with it. */
+    private static Connection untouchableConnection() {
+        return (Connection) Proxy.newProxyInstance(SeedLoaderTest.class.getClassLoader(),
+                new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                    throw new AssertionError("the database was touched by " + method.getName());
+                });
+    }
+
+    @Test
+    void aFixtureMismatchIsRejectedBeforeTheDatabaseIsTouchedAtAll() {
+        Bundle bundle = SeedTestBundles.valid();
+        bundle.measurement(1).put("valueNumber", "888.6"); // the fixture says 888.5
+        bundle.rehash(bundle.measurement(1));
+        SeedBundle read = bundle.read(directory);
+
+        assertThatThrownBy(() -> new SeedLoader(untouchableConnection(), fixtures).apply(read))
+                .isInstanceOf(SeedBundleException.class)
+                .hasMessageContaining("disagrees with the committed fixture");
+        assertThatThrownBy(() -> new SeedLoader(untouchableConnection(), fixtures).plan(read))
+                .isInstanceOf(SeedBundleException.class)
+                .hasMessageContaining("disagrees with the committed fixture");
+    }
+
+    @Test
+    void aBundleWithFixtureRowsIsRejectedWhenNoFixtureDirectoryIsGiven() {
+        SeedBundle read = read(SeedTestBundles.valid());
+
+        assertThatThrownBy(() -> new SeedLoader(untouchableConnection()).apply(read))
+                .isInstanceOf(SeedBundleException.class)
+                .hasMessageContaining("no fixture directory was given");
+    }
+
+    @Test
+    void aTamperedFixtureIsRejectedBeforeTheDatabaseIsTouched() {
+        SeedTestFixtures.write(fixtures, SeedTestFixtures.FIXTURE_JSON.replace("888.5000", "999.5000"),
+                SeedTestFixtures.metadataJson(SeedTestFixtures.SHA256, 2));
+        SeedBundle read = read(SeedTestBundles.valid());
+
+        assertThatThrownBy(() -> new SeedLoader(untouchableConnection(), fixtures).apply(read))
+                .isInstanceOf(SeedBundleException.class)
+                .hasMessageContaining("has been modified");
     }
 
     // ---- the bundle is validated before the database is touched --------------------------------

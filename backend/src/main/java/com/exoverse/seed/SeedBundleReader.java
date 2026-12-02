@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -56,7 +57,14 @@ public final class SeedBundleReader {
     public static final String BUNDLE_FILE = "bundle.json";
     public static final String MEASUREMENTS_FILE = "measurements.json";
 
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    /**
+     * Duplicate keys are rejected: by default Jackson keeps the last one silently, so a bundle
+     * could carry {@code "verificationStatus": "UNVERIFIED"} and a later {@code "VERIFIED"} and a
+     * reviewer reading the first would approve something the loader does not read.
+     */
+    private static final JsonMapper MAPPER = JsonMapper.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+            .build();
 
     private SeedBundleReader() {
     }
@@ -97,7 +105,7 @@ public final class SeedBundleReader {
     }
 
     private static Category category(Fields f) {
-        Category category = new Category(f.string("slug"), f.string("name"), f.integer("displayOrder", 0));
+        Category category = new Category(f.string("slug"), f.string("name"), f.requiredInteger("displayOrder"));
         f.done();
         return category;
     }
@@ -108,15 +116,15 @@ public final class SeedBundleReader {
                 f.string("label"),
                 f.optString("canonicalUnit"),
                 f.enumValue("valueType", ValueType.class),
-                f.integer("displayOrder", 0),
+                f.requiredInteger("displayOrder"),
                 f.optString("description"),
                 f.enumValue("valueZeroPolicy", ZeroPolicy.class),
                 f.enumValue("uncertaintyZeroPolicy", ZeroPolicy.class),
                 f.decimal("min"),
-                f.bool("minInclusive", false),
+                f.bool("minInclusive", true),
                 f.decimal("max"),
-                f.bool("maxInclusive", false),
-                f.bool("noPrimary", false));
+                f.bool("maxInclusive", true),
+                f.bool("noPrimary", true));
         f.done();
         return property;
     }
@@ -172,8 +180,8 @@ public final class SeedBundleReader {
 
     private static Origin origin(Fields parent) {
         Fields f = parent.object("origin");
-        Origin origin = new Origin(f.string("type"), f.optString("field"), f.optString("location"),
-                f.optString("reason"));
+        Origin origin = new Origin(f.string("type"), f.optString("fixtureFile"), f.optString("record"),
+                f.optString("field"), f.optString("location"), f.optString("reason"));
         f.done();
         return origin;
     }
@@ -348,9 +356,13 @@ public final class SeedBundleReader {
             return flag;
         }
 
-        int integer(String key, int fallbackWhenAbsent) {
+        /** An integer that must be written explicitly; there is no silent default. */
+        int requiredInteger(String key) {
             Integer value = optInteger(key);
-            return value == null ? fallbackWhenAbsent : value;
+            if (value == null) {
+                throw new SeedBundleException(where(key) + " is required");
+            }
+            return value;
         }
 
         Integer optInteger(String key) {
