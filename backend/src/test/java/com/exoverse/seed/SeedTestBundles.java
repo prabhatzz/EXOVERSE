@@ -24,7 +24,6 @@ final class SeedTestBundles {
     static final String DOI_B = "10.9999/synthetic.b";
     static final String ID_A = "doi:" + DOI_A;
     static final String ID_B = "doi:" + DOI_B;
-    static final String FAKE_SHA = "a".repeat(64);
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -119,8 +118,14 @@ final class SeedTestBundles {
     static Map<String, Object> paperMeasurement(String property, String sourceIdentity, String value, String unit,
             boolean primary) {
         return measurement(property, sourceIdentity, value, unit, primary,
-                map("type", "paper", "field", null, "location", "Table 1 (synthetic)", "reason",
-                        "synthetic value for tests"), null, null);
+                map("type", "paper", "fixtureFile", null, "record", null, "field", null,
+                        "location", "Table 1 (synthetic)", "reason", "synthetic value for tests"), null, null);
+    }
+
+    /** A fixture-origin origin block pointing into the synthetic fixture. */
+    static Map<String, Object> fixtureOrigin(String record, String field) {
+        return map("type", "fixture", "fixtureFile", SeedTestFixtures.FILE, "record", record, "field", field,
+                "location", null, "reason", null);
     }
 
     static Map<String, Object> measurement(String property, String sourceIdentity, String value, String unit,
@@ -191,25 +196,30 @@ final class SeedTestBundles {
 
         b.measurements.put("bundleVersion", "synthetic-1");
         List<Map<String, Object>> rows = new ArrayList<>();
-        Map<String, Object> radius = paperMeasurement("synthetic_radius", ID_A, "0.920", "Earth radii", true);
-        radius.put("uncertaintyPlus", "0.013");
-        radius.put("uncertaintyMinus", "0.012");
-        radius.put("originalValue", "0.92");
+        // Unmistakably artificial numbers: no real measurement is anywhere near these.
+        Map<String, Object> radius = paperMeasurement("synthetic_radius", ID_A, "777.25", "Earth radii", true);
+        radius.put("uncertaintyPlus", "0.125");
+        radius.put("uncertaintyMinus", "0.0625");
+        radius.put("originalValue", "777.25");
         radius.put("originalUnit", "R_synthetic");
         b.rehash(radius);
         rows.add(radius);
 
-        Map<String, Object> alternate = measurement("synthetic_radius", ID_B, "0.918", "Earth radii", false,
-                map("type", "fixture", "field", "synthetic_field", "location", null, "reason", null),
-                "2026-11-27T09:38:01.067", FAKE_SHA);
-        alternate.put("uncertaintyPlus", "0.039");
-        alternate.put("uncertaintyMinus", "0.039");
+        // index 1: a fixture-origin row, checked against the synthetic fixture (record B, field syn_radius)
+        Map<String, Object> alternate = measurement("synthetic_radius", ID_B, "888.5", "Earth radii", false,
+                fixtureOrigin(SeedTestFixtures.RECORD_B, "syn_radius"),
+                SeedTestFixtures.RETRIEVED_AT, SeedTestFixtures.SHA256);
+        alternate.put("uncertaintyPlus", "0.5");
+        alternate.put("uncertaintyMinus", "0.5");
         b.rehash(alternate);
         rows.add(alternate);
 
         rows.add(paperMeasurement("synthetic_count", ID_A, "0", "count", true));
 
-        Map<String, Object> limit = paperMeasurement("synthetic_count", ID_B, "5", "count", false);
+        // index 3: a fixture-origin upper limit (the archive's limit flag 1), no uncertainty
+        Map<String, Object> limit = measurement("synthetic_count", ID_B, "5", "count", false,
+                fixtureOrigin(SeedTestFixtures.RECORD_B, "syn_count"),
+                SeedTestFixtures.RETRIEVED_AT, SeedTestFixtures.SHA256);
         limit.put("limitFlag", "UPPER");
         b.rehash(limit);
         rows.add(limit);

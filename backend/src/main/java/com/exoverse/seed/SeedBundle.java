@@ -102,8 +102,15 @@ public record SeedBundle(
             Approval approval) {
     }
 
-    /** Where a measurement's numbers came from: a fixture field, or a table in a paper. */
-    public record Origin(String type, String field, String location, String reason) {
+    /**
+     * Where a measurement's numbers came from. Type {@code fixture}: a field of one record of a
+     * committed archive fixture ({@code fixtureFile}, {@code record} = the reference's
+     * {@code refstr} token, {@code field} = the archive column), checked against the fixture by
+     * {@link FixtureCrossCheck}. Type {@code paper}: a table in a paper ({@code location}) with the
+     * {@code reason} it differs from the archive.
+     */
+    public record Origin(String type, String fixtureFile, String record, String field, String location,
+            String reason) {
     }
 
     /** An approved unit conversion: the constant used and its source. */

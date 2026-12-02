@@ -32,8 +32,9 @@ class SeededTopicApiTest {
             DriverManagerDataSource dataSource = (DriverManagerDataSource) MySqlTestDatabase.freshMigratedDataSource();
             Path directory = Files.createTempDirectory("synthetic-seed");
             SeedBundle bundle = SeedTestBundles.valid().read(directory);
+            Path fixtures = SeedTestFixtures.write(directory.resolve("fixtures"));
             try (Connection connection = dataSource.getConnection()) {
-                new SeedLoader(connection).apply(bundle);
+                new SeedLoader(connection, fixtures).apply(bundle);
             }
             return dataSource;
         } catch (Exception e) {
@@ -62,10 +63,10 @@ class SeededTopicApiTest {
                 .jsonPath("$.id").doesNotExist()
                 .jsonPath("$.keyProperties.length()").isEqualTo(2)
                 .jsonPath("$.keyProperties[0].key").isEqualTo("synthetic_radius")
-                .jsonPath("$.keyProperties[0].value").isEqualTo(0.92)
+                .jsonPath("$.keyProperties[0].value").isEqualTo(777.25)
                 .jsonPath("$.keyProperties[0].unit").isEqualTo("Earth radii")
-                .jsonPath("$.keyProperties[0].uncertainty.plus").isEqualTo(0.013)
-                .jsonPath("$.keyProperties[0].uncertainty.minus").isEqualTo(0.012)
+                .jsonPath("$.keyProperties[0].uncertainty.plus").isEqualTo(0.125)
+                .jsonPath("$.keyProperties[0].uncertainty.minus").isEqualTo(0.0625)
                 .jsonPath("$.keyProperties[0].valueKind").isEqualTo("MEASURED")
                 .jsonPath("$.keyProperties[0].evidenceLabel").isEqualTo("ESTABLISHED")
                 .jsonPath("$.keyProperties[0].measurementCount").isEqualTo(2)
