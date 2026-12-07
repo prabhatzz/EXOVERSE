@@ -228,7 +228,7 @@ public final class SeedBundleReader {
 
     // ---- files --------------------------------------------------------------------------------
 
-    private static byte[] bytes(Path file) {
+    static byte[] bytes(Path file) {
         try {
             return Files.readAllBytes(file);
         } catch (IOException e) {
@@ -237,7 +237,7 @@ public final class SeedBundleReader {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> parse(byte[] content, String name) {
+    static Map<String, Object> parse(byte[] content, String name) {
         try {
             Object parsed = MAPPER.readValue(new String(content, StandardCharsets.UTF_8), Object.class);
             if (!(parsed instanceof Map<?, ?> map)) {
@@ -249,7 +249,7 @@ public final class SeedBundleReader {
         }
     }
 
-    private static String checksum(byte[]... parts) {
+    static String checksum(byte[]... parts) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             for (byte[] part : parts) {
@@ -264,7 +264,7 @@ public final class SeedBundleReader {
     // ---- strict field access ------------------------------------------------------------------
 
     /** A JSON object that remembers which keys were read, so leftovers can be rejected. */
-    private static final class Fields {
+    static final class Fields {
 
         private final Map<String, Object> map;
         private final String path;

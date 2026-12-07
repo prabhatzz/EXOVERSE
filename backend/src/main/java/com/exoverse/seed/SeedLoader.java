@@ -7,23 +7,12 @@ import com.exoverse.seed.SeedBundle.Property;
 import com.exoverse.seed.SeedBundle.Source;
 import com.exoverse.seed.SeedBundle.Topic;
 import com.exoverse.topics.domain.SourceIdentity;
-import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Timestamp;
-import java.sql.Types;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,13 +44,9 @@ import java.util.Objects;
  */
 public final class SeedLoader {
 
-    private static final String LOCK_PREFIX = "exoverse_seed:";
-    /** MySQL rejects a named lock longer than 64 characters. */
-    private static final int MAX_LOCK_NAME = 64;
-
     private final Connection connection;
     private final Path fixtureDirectory;
-    private String heldLock;
+    private final SeedLock lock;
 
     /** A loader with no fixtures: a bundle with fixture-origin rows is rejected, never trusted. */
     public SeedLoader(Connection connection) {
@@ -75,33 +60,12 @@ public final class SeedLoader {
     public SeedLoader(Connection connection, Path fixtureDirectory) {
         this.connection = Objects.requireNonNull(connection);
         this.fixtureDirectory = fixtureDirectory;
+        this.lock = new SeedLock(connection);
     }
 
-    /**
-     * The named lock for a database. Locks are server-wide in MySQL, so the name carries the
-     * database identity: two databases on one server do not block each other, and two runs
-     * against the same database do. The readable part is shortened and a hash of the full name
-     * keeps it unique, so the result always fits MySQL's 64-character limit.
-     */
+    /** The named lock for a database; see {@link SeedLock#lockName(String)}. */
     static String lockName(String database) {
-        String readable = database.replaceAll("[^A-Za-z0-9_]", "_");
-        if (readable.length() > 24) {
-            readable = readable.substring(0, 24);
-        }
-        String name = LOCK_PREFIX + readable + ":" + sha256Prefix(database, 16);
-        if (name.length() > MAX_LOCK_NAME) {
-            throw new IllegalStateException("The lock name is longer than MySQL allows: " + name);
-        }
-        return name;
-    }
-
-    private static String sha256Prefix(String text, int hexCharacters) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest).substring(0, hexCharacters);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required by the JDK", e);
-        }
+        return SeedLock.lockName(database);
     }
 
     /** Everything that can be checked without the database, in the order it is cheapest to fail. */
@@ -136,7 +100,7 @@ public final class SeedLoader {
         boolean locked = false;
         try {
             originalAutoCommit = connection.getAutoCommit();
-            locked = acquireLock();
+            locked = lock.acquire();
             connection.setAutoCommit(false);
             SeedReport report = execute(bundle, true);
             postChecks(bundle);
@@ -156,7 +120,7 @@ public final class SeedLoader {
                 // The connection is discarded by the caller.
             }
             if (locked) {
-                releaseLock();
+                lock.release();
             }
         }
     }
@@ -165,7 +129,7 @@ public final class SeedLoader {
 
     private SeedReport execute(SeedBundle bundle, boolean write) throws SQLException {
         SeedReport report = new SeedReport(write, bundle.bundleVersion(), bundle.checksum());
-        Upserter upserter = new Upserter(connection, write, report);
+        SeedUpserter upserter = new SeedUpserter(connection, write, report);
 
         Map<String, Long> categoryIds = new HashMap<>();
         for (Category c : bundle.categories()) {
@@ -282,47 +246,6 @@ public final class SeedLoader {
 
     // ---- lock and rollback --------------------------------------------------------------------
 
-    private boolean acquireLock() throws SQLException {
-        String name = lockName(currentDatabase());
-        try (PreparedStatement statement = connection.prepareStatement("SELECT GET_LOCK(?, 0)")) {
-            statement.setString(1, name);
-            try (ResultSet rs = statement.executeQuery()) {
-                rs.next();
-                if (rs.getInt(1) != 1) {
-                    throw new SeedBundleException("Another seed run holds the lock '" + name
-                            + "' for this database; nothing was changed");
-                }
-                heldLock = name;
-                return true;
-            }
-        }
-    }
-
-    /** The database this connection writes to; its identity is part of the lock name. */
-    private String currentDatabase() throws SQLException {
-        try (Statement statement = connection.createStatement();
-                ResultSet rs = statement.executeQuery("SELECT DATABASE()")) {
-            rs.next();
-            String database = rs.getString(1);
-            if (database == null || database.isBlank()) {
-                throw new SeedBundleException("The connection has no database selected; the seed needs a target "
-                        + "database to lock");
-            }
-            return database;
-        }
-    }
-
-    private void releaseLock() {
-        try (PreparedStatement statement = connection.prepareStatement("SELECT RELEASE_LOCK(?)")) {
-            statement.setString(1, heldLock);
-            statement.executeQuery().close();
-        } catch (SQLException ignored) {
-            // The lock is released anyway when the session ends.
-        } finally {
-            heldLock = null;
-        }
-    }
-
     private void rollbackQuietly() {
         try {
             connection.rollback();
@@ -337,136 +260,5 @@ public final class SeedLoader {
             map.put((String) pairs[i], pairs[i + 1]);
         }
         return map;
-    }
-
-    // ---- natural-key insert --------------------------------------------------------------------
-
-    /** Finds a row by natural key, compares it, and inserts it when absent. Never updates. */
-    private static final class Upserter {
-
-        private final Connection connection;
-        private final boolean write;
-        private final SeedReport report;
-        private long fakeId = 0;
-
-        Upserter(Connection connection, boolean write, SeedReport report) {
-            this.connection = connection;
-            this.write = write;
-            this.report = report;
-        }
-
-        long upsert(String table, String idColumn, List<String> keyColumns, Map<String, Object> columns)
-                throws SQLException {
-            List<String> select = new ArrayList<>();
-            if (idColumn != null) {
-                select.add(idColumn);
-            }
-            select.addAll(columns.keySet());
-            StringBuilder where = new StringBuilder();
-            for (String key : keyColumns) {
-                where.append(where.length() == 0 ? "" : " AND ").append(key).append(" <=> ?");
-            }
-            String sql = "SELECT " + String.join(", ", select) + " FROM " + table + " WHERE " + where;
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                int index = 1;
-                for (String key : keyColumns) {
-                    bind(statement, index++, columns.get(key));
-                }
-                try (ResultSet rs = statement.executeQuery()) {
-                    if (rs.next()) {
-                        compare(table, keyColumns, columns, rs);
-                        report.count(table, false);
-                        return idColumn == null ? 0 : rs.getLong(idColumn);
-                    }
-                }
-            }
-            report.count(table, true);
-            if (!write) {
-                return --fakeId;
-            }
-            return insert(table, idColumn, columns);
-        }
-
-        private void compare(String table, List<String> keyColumns, Map<String, Object> expected, ResultSet rs)
-                throws SQLException {
-            for (Map.Entry<String, Object> entry : expected.entrySet()) {
-                Object actual = normalise(rs.getObject(entry.getKey()));
-                Object wanted = normalise(entry.getValue());
-                if (!same(wanted, actual)) {
-                    StringBuilder key = new StringBuilder();
-                    for (String k : keyColumns) {
-                        key.append(key.length() == 0 ? "" : ", ").append(k).append('=').append(expected.get(k));
-                    }
-                    throw new SeedBundleException("Conflict in " + table + " (" + key + "): column '"
-                            + entry.getKey() + "' is " + actual + " in the database but " + wanted
-                            + " in the bundle. The seed never overwrites an existing row; correct forward through "
-                            + "the superseding and retirement rules");
-                }
-            }
-        }
-
-        private long insert(String table, String idColumn, Map<String, Object> columns) throws SQLException {
-            String names = String.join(", ", columns.keySet());
-            String marks = String.join(", ", java.util.Collections.nCopies(columns.size(), "?"));
-            String sql = "INSERT INTO " + table + " (" + names + ") VALUES (" + marks + ")";
-            try (PreparedStatement statement = idColumn == null
-                    ? connection.prepareStatement(sql)
-                    : connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                int index = 1;
-                for (Object value : columns.values()) {
-                    bind(statement, index++, value);
-                }
-                statement.executeUpdate();
-                if (idColumn == null) {
-                    return 0;
-                }
-                try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) {
-                        throw new SQLException("No generated key returned for " + table);
-                    }
-                    return keys.getLong(1);
-                }
-            }
-        }
-
-        private static void bind(PreparedStatement statement, int index, Object value) throws SQLException {
-            if (value == null) {
-                statement.setNull(index, Types.NULL);
-            } else {
-                statement.setObject(index, value);
-            }
-        }
-
-        private static Object normalise(Object value) {
-            if (value instanceof BigDecimal decimal) {
-                return decimal.signum() == 0 ? BigDecimal.ZERO : decimal.stripTrailingZeros();
-            }
-            if (value instanceof Boolean || value instanceof String) {
-                return value;
-            }
-            if (value instanceof Number number) {
-                return BigDecimal.valueOf(number.longValue());
-            }
-            if (value instanceof java.sql.Date date) {
-                return date.toLocalDate();
-            }
-            if (value instanceof Timestamp timestamp) {
-                return timestamp.toLocalDateTime();
-            }
-            if (value instanceof LocalDate || value instanceof LocalDateTime) {
-                return value;
-            }
-            return value;
-        }
-
-        private static boolean same(Object wanted, Object actual) {
-            if (wanted instanceof BigDecimal a && actual instanceof BigDecimal b) {
-                return a.compareTo(b) == 0;
-            }
-            if (wanted instanceof Boolean flag && actual instanceof BigDecimal number) {
-                return flag == (number.signum() != 0);
-            }
-            return Objects.equals(wanted, actual);
-        }
     }
 }
