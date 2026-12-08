@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
  *
  * <pre>
  *   --bundle &lt;directory&gt;   required: the folder holding bundle.json and measurements.json
+ *   --relationships &lt;directory&gt;  instead of --bundle: the folder holding relationships.json
  *   --fixtures &lt;directory&gt; the committed archive fixtures that fixture-origin rows are checked
  *                         against (default: src/test/resources/fixtures/nasa)
  *   --apply               write to the database (without it, the run is a read-only dry run)
@@ -47,6 +48,8 @@ public final class SeedMain {
     /** The whole run, with its inputs and outputs passed in so tests can call it. */
     public static int run(String[] args, Map<String, String> env, PrintStream out, PrintStream err) {
         String bundleDirectory = null;
+        String relationshipsDirectory = null;
+        boolean fixturesGiven = false;
         String fixtureDirectory = DEFAULT_FIXTURE_DIRECTORY;
         boolean apply = false;
         boolean allowRemote = false;
@@ -58,11 +61,18 @@ public final class SeedMain {
                     }
                     bundleDirectory = args[++i];
                 }
+                case "--relationships" -> {
+                    if (i + 1 >= args.length) {
+                        return usage(err, "--relationships needs a directory");
+                    }
+                    relationshipsDirectory = args[++i];
+                }
                 case "--fixtures" -> {
                     if (i + 1 >= args.length) {
                         return usage(err, "--fixtures needs a directory");
                     }
                     fixtureDirectory = args[++i];
+                    fixturesGiven = true;
                 }
                 case "--apply" -> apply = true;
                 case "--allow-remote" -> allowRemote = true;
@@ -71,8 +81,14 @@ public final class SeedMain {
                 }
             }
         }
-        if (bundleDirectory == null) {
+        if (bundleDirectory == null && relationshipsDirectory == null) {
             return usage(err, "--bundle is required");
+        }
+        if (bundleDirectory != null && relationshipsDirectory != null) {
+            return usage(err, "--bundle and --relationships cannot be combined; run them separately");
+        }
+        if (relationshipsDirectory != null && fixturesGiven) {
+            return usage(err, "--fixtures applies only to --bundle");
         }
         String url = env.get("DB_URL");
         String user = env.get("DB_USERNAME");
@@ -88,14 +104,24 @@ public final class SeedMain {
         if (!LOCAL_HOSTS.contains(host.toLowerCase()) && !allowRemote) {
             return usage(err, "the target host '" + host + "' is not local; pass --allow-remote to confirm");
         }
-        Path directory = Path.of(bundleDirectory);
+        String chosenDirectory = bundleDirectory != null ? bundleDirectory : relationshipsDirectory;
+        Path directory = Path.of(chosenDirectory);
         if (!Files.isDirectory(directory)) {
-            return usage(err, "the bundle directory does not exist: " + bundleDirectory);
+            return usage(err, "the bundle directory does not exist: " + chosenDirectory);
         }
 
         out.println("Target: " + host + (target.group(2) == null ? "" : ":" + target.group(2)) + "/" + target.group(3)
                 + (apply ? "  (APPLY)" : "  (dry run)"));
         try {
+            if (relationshipsDirectory != null) {
+                RelationshipBundle relationships = RelationshipBundleReader.read(directory);
+                try (Connection connection = DriverManager.getConnection(url, user, password)) {
+                    RelationshipSeedLoader loader = new RelationshipSeedLoader(connection);
+                    SeedReport report = apply ? loader.apply(relationships) : loader.plan(relationships);
+                    out.print(report.format());
+                }
+                return 0;
+            }
             SeedBundle bundle = SeedBundleReader.read(directory);
             try (Connection connection = DriverManager.getConnection(url, user, password)) {
                 SeedLoader loader = new SeedLoader(connection, Path.of(fixtureDirectory));
@@ -115,6 +141,7 @@ public final class SeedMain {
     private static int usage(PrintStream err, String message) {
         err.println("Usage error: " + message);
         err.println("Usage: SeedMain --bundle <directory> [--fixtures <directory>] [--apply] [--allow-remote]");
+        err.println("   or: SeedMain --relationships <directory> [--apply] [--allow-remote]");
         err.println("Environment: DB_URL, DB_USERNAME, DB_PASSWORD (required, no defaults)");
         return 2;
     }

@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Design tokens from docs/UI_UX_REFERENCE.md (colour palette). */
+@theme {
+  --color-void: #050812;
+  --color-abyss: #070b16;
+  --color-surface: #0d1422;
+  --color-surface-raised: #111c2d;
+  --color-starlight: #f4f7fb;
+  --color-mist: #a7b4c7;
+  --color-dim: #718096;
+  --color-ice: #70d6e8;
+  --color-violet: #9b8cff;
+}
+
+body {
+  background-color: var(--color-void);
+  color: var(--color-starlight);
+}
+
+/* Visible keyboard focus everywhere, in the primary accent. */
+:focus-visible {
+  outline: 2px solid var(--color-ice);
+  outline-offset: 2px;
+}

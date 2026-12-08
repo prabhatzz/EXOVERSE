@@ -124,6 +124,18 @@ Machine learning development, datasets, experiments and model training live in a
 
 **exoverse-ml**
 
+## 💻 Frontend (local)
+
+Requires Node.js 22.13.0 or newer. From `frontend/`:
+
+```powershell
+npm ci          # install exactly what package-lock.json records
+npm run dev     # http://localhost:5173; /api is proxied to the backend on http://localhost:8080
+npm run typecheck
+npm test        # Vitest + React Testing Library + MSW (mocks exist only in tests)
+npm run build
+```
+
 ## 🛠️ Project Status
 
 Currently in the initial development and architecture setup phase.
