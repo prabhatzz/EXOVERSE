@@ -23,3 +23,25 @@ body {
   outline: 2px solid var(--color-ice);
   outline-offset: 2px;
 }
+
+.topic-page h2 {
+  font-size: clamp(1.375rem, 3vw, 2rem);
+  font-weight: 400;
+}
+
+.science-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.science-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .science-panel { transition: grid-template-rows 120ms ease-in, opacity 120ms ease-in; }
+  .science-panel[data-open="true"] { transition-duration: 200ms; transition-timing-function: ease-out; }
+  .topic-page { animation: topic-appear 160ms ease-out; }
+}
+@keyframes topic-appear { from { opacity: 0; } to { opacity: 1; } }

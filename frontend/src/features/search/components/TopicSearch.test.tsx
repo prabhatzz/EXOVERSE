@@ -6,9 +6,12 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import { routes } from "../../../app/router";
 import { server } from "../../../test/msw/server";
+import { emptyRelated, makeTopic } from "../../../test/topicFixtures";
 import { makeItem, makePage, problemResponse, SEARCH_URL, searchHandler } from "../../../test/searchFixtures";
 
 function renderApp() {
+  server.use(emptyRelated, ...[alpha, beta].map(item =>
+    http.get(`*/api/v1/topics/${item.slug}`, () => HttpResponse.json(makeTopic(item)))));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: ["/"] });
   render(
@@ -184,7 +187,7 @@ describe("TopicSearch keyboard and navigation", () => {
     await user.keyboard("{Enter}");
 
     expect(router.state.location.pathname).toBe("/topic/alpha-world");
-    expect(await screen.findByRole("heading", { name: "Topic: alpha-world" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: alpha.name })).toBeInTheDocument();
     expect(combobox()).toHaveValue("");
   });
 

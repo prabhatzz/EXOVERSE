@@ -2,8 +2,8 @@
  * Mirrors the Spring DTOs for GET /api/v1/topics/search (TopicSearchPageDto, TopicSearchItemDto,
  * CategoryDto, EvidenceLabel, ResearchStatus). No other fields exist on the wire.
  */
-export type EvidenceLabel = "OBSERVED" | "ESTABLISHED" | "THEORETICAL" | "HYPOTHESIS" | "SPECULATIVE";
-export type ResearchStatus = "NONE" | "UNDER_INVESTIGATION";
+import type { EvidenceLabel, ResearchStatus } from "../../lib/scientificLabels";
+export type { EvidenceLabel, ResearchStatus } from "../../lib/scientificLabels";
 
 export interface TopicSearchItem {
   slug: string;
