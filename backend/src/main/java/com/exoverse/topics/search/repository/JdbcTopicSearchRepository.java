@@ -1,7 +1,7 @@
 package com.exoverse.topics.search.repository;
 
 import com.exoverse.topics.api.dto.CategoryDto;
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.ResearchStatus;
 import com.exoverse.topics.search.api.dto.TopicSearchItemDto;
 import java.sql.ResultSet;

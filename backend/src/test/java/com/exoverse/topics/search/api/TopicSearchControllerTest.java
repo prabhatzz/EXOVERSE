@@ -19,7 +19,7 @@ import com.exoverse.common.config.WebConfig;
 import com.exoverse.topics.api.TopicController;
 import com.exoverse.topics.api.dto.CategoryDto;
 import com.exoverse.topics.api.dto.TopicDetailDto;
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.ResearchStatus;
 import com.exoverse.topics.search.api.dto.TopicSearchItemDto;
 import com.exoverse.topics.search.api.dto.TopicSearchPageDto;

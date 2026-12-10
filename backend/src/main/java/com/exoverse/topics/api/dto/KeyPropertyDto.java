@@ -1,6 +1,6 @@
 package com.exoverse.topics.api.dto;
 
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.LimitFlag;
 import com.exoverse.topics.domain.ValueKind;
 import java.math.BigDecimal;
