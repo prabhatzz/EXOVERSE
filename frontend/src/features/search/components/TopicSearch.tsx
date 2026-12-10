@@ -2,15 +2,8 @@ import { useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "r
 import { useNavigate } from "react-router";
 import { MAX_QUERY_LENGTH } from "../api/searchTopics";
 import { useTopicSearch } from "../hooks/useTopicSearch";
-import type { EvidenceLabel, TopicSearchItem } from "../types";
-
-const EVIDENCE_LABEL_TEXT: Record<EvidenceLabel, string> = {
-  OBSERVED: "Observed",
-  ESTABLISHED: "Established",
-  THEORETICAL: "Theoretical",
-  HYPOTHESIS: "Hypothesis",
-  SPECULATIVE: "Speculative",
-};
+import type { TopicSearchItem } from "../types";
+import { EVIDENCE_LABEL_TEXT } from "../../../lib/scientificLabels";
 
 /** Search box with a suggestions dropdown, implemented as an ARIA combobox with a listbox popup. */
 export function TopicSearch() {
