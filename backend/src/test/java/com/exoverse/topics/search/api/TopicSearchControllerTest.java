@@ -218,7 +218,7 @@ class TopicSearchControllerTest {
                 "synthetic-world", "Synthetic World",
                 new CategoryDto("exoplanets", "Exoplanets"),
                 EvidenceLabel.OBSERVED, ResearchStatus.NONE, null,
-                "Hook", null, List.of(), List.of(), List.of(), List.of());
+                "Hook", null, List.of(), List.of(), List.of(), List.of(), null);
         when(topicService.getBySlug("synthetic-world")).thenReturn(detail);
 
         mockMvc.perform(get("/api/v1/topics/synthetic-world"))

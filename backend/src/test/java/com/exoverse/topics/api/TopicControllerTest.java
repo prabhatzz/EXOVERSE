@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.exoverse.common.api.GlobalExceptionHandler;
 import com.exoverse.common.config.CorsProperties;
 import com.exoverse.common.config.WebConfig;
+import com.exoverse.experiences.api.dto.ExperienceSummaryDto;
 import com.exoverse.topics.api.dto.Agreement;
 import com.exoverse.topics.api.dto.CategoryDto;
 import com.exoverse.topics.api.dto.KeyPropertyDto;
@@ -66,6 +67,10 @@ class TopicControllerTest {
     private TopicService topicService;
 
     private static TopicDetailDto sample() {
+        return sample(null);
+    }
+
+    private static TopicDetailDto sample(ExperienceSummaryDto experience) {
         ReferenceDto reference = new ReferenceDto("Agol et al. 2021", "10.3847/psj/abd022", null,
                 "https://doi.org/10.3847/psj/abd022", "2021-01-22", DatePrecision.DAY);
         KeyPropertyDto radius = new KeyPropertyDto("planet_radius", "Planet radius", new BigDecimal("0.92"), null,
@@ -77,7 +82,7 @@ class TopicControllerTest {
         return new TopicDetailDto("trappist-1e", "TRAPPIST-1e",
                 new CategoryDto("exoplanets-life", "Exoplanets & Search for Life"), EvidenceLabel.OBSERVED,
                 ResearchStatus.NONE, null, "A short hook.", null, List.of(radius, eccentricity), List.of(), List.of(),
-                List.of());
+                List.of(), experience);
     }
 
     // ---- success -----------------------------------------------------------------------------
@@ -116,6 +121,29 @@ class TopicControllerTest {
                 .andExpect(jsonPath("$.keyProperties[0].reference.publishedOnPrecision").value("DAY"))
                 .andExpect(jsonPath("$.keyProperties[0].measurementCount").value(1))
                 .andExpect(jsonPath("$.keyProperties[0].agreement").value("SINGLE"));
+    }
+
+    @Test
+    void aTopicWithoutAPublishedExperienceSerialisesAnExplicitNullExperience() throws Exception {
+        when(topicService.getBySlug("trappist-1e")).thenReturn(sample());
+
+        mockMvc.perform(get("/api/v1/topics/trappist-1e"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.experience").hasJsonPath())
+                .andExpect(jsonPath("$.experience").value(nullValue()))
+                .andExpect(content().string(containsString("\"experience\":null")));
+    }
+
+    @Test
+    void aPublishedExperienceIsSerialisedAsExactlySlugTitleAndType() throws Exception {
+        when(topicService.getBySlug("trappist-1e")).thenReturn(
+                sample(new ExperienceSummaryDto("syn-viewer", "Synthetic viewer", "SYNTHETIC_TYPE")));
+
+        mockMvc.perform(get("/api/v1/topics/trappist-1e"))
+                .andExpect(jsonPath("$.experience.slug").value("syn-viewer"))
+                .andExpect(jsonPath("$.experience.title").value("Synthetic viewer"))
+                .andExpect(jsonPath("$.experience.experienceType").value("SYNTHETIC_TYPE"))
+                .andExpect(jsonPath("$.experience.length()").value(3));
     }
 
     @Test

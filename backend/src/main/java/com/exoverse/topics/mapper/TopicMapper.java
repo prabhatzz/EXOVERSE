@@ -1,5 +1,6 @@
 package com.exoverse.topics.mapper;
 
+import com.exoverse.experiences.api.dto.ExperienceSummaryDto;
 import com.exoverse.topics.api.dto.Agreement;
 import com.exoverse.topics.api.dto.CategoryDto;
 import com.exoverse.topics.api.dto.DiscoveryEventDto;
@@ -16,6 +17,7 @@ import com.exoverse.topics.domain.TopicMeasurement;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,7 +28,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class TopicMapper {
 
-    public TopicDetailDto toDetail(Topic topic, List<KeyPropertyDto> keyProperties, List<DiscoveryEvent> events) {
+    public TopicDetailDto toDetail(Topic topic, List<KeyPropertyDto> keyProperties, List<DiscoveryEvent> events,
+            @Nullable ExperienceSummaryDto experience) {
         return new TopicDetailDto(
                 topic.getSlug(),
                 topic.getName(),
@@ -39,7 +42,8 @@ public class TopicMapper {
                 keyProperties,
                 events.stream().map(this::toEvent).toList(),
                 topic.getSources().stream().map(this::toSource).toList(),
-                List.of());
+                List.of(),
+                experience);
     }
 
     /** The primary measurement of a property, with the number of current published rows. */

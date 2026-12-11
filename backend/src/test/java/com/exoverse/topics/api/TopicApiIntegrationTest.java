@@ -43,6 +43,8 @@ class TopicApiIntegrationTest {
     @BeforeEach
     void startFromACleanDatabase() {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM topic WHERE slug LIKE 'it-%'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM experience WHERE slug LIKE 'it-exp-%'", Integer.class))
+                .isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM source WHERE reference_label LIKE 'IT %'", Integer.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM property_definition WHERE property_key LIKE 'it\\_%'",
@@ -56,6 +58,8 @@ class TopicApiIntegrationTest {
                 + "WHERE topic_id IN (SELECT id FROM topic WHERE slug LIKE 'it-%')");
         jdbc.update("DELETE FROM topic_measurement WHERE topic_id IN (SELECT id FROM topic WHERE slug LIKE 'it-%')");
         jdbc.update("DELETE FROM discovery_event WHERE topic_id IN (SELECT id FROM topic WHERE slug LIKE 'it-%')");
+        // Deleting an experience cascades to its topic link; a topic with a link cannot be deleted.
+        jdbc.update("DELETE FROM experience WHERE slug LIKE 'it-exp-%'");
         jdbc.update("DELETE FROM topic WHERE slug LIKE 'it-%'");
         jdbc.update("DELETE FROM category WHERE slug LIKE 'it-%'");
         jdbc.update("DELETE FROM source WHERE reference_label LIKE 'IT %'");
@@ -244,8 +248,91 @@ class TopicApiIntegrationTest {
                 .expectBody()
                 .jsonPath("$.relatedPreview").doesNotExist()
                 .jsonPath("$.provider").doesNotExist()
-                .jsonPath("$.experience").doesNotExist()
                 .jsonPath("$.whatWeKnow").doesNotExist()
                 .jsonPath("$.evidenceStatus").doesNotExist();
+    }
+
+    // ---- experience summary ------------------------------------------------------------------
+
+    private void linkedExperience(long topic, String slug, String status) {
+        long experience = db().insert("experience", "slug", slug, "title", "Title " + slug,
+                "experience_type", "SYNTHETIC_TYPE", "evidence_label", "THEORETICAL", "publication_status", status);
+        db().insert("experience_topic", "experience_id", experience, "topic_id", topic);
+    }
+
+    private long publishedTopic(String slug) {
+        return topic(slug, "PUBLISHED", db().insert("category", "slug", slug, "name", "IT " + slug));
+    }
+
+    @Test
+    void aPublishedLinkedExperienceIsReturnedAsASummaryAndTheOtherFieldsAreUnchanged() {
+        long topic = publishedTopic("it-exp-one");
+        linkedExperience(topic, "it-exp-one-viewer", "PUBLISHED");
+
+        client().get().uri("/api/v1/topics/it-exp-one").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.experience.slug").isEqualTo("it-exp-one-viewer")
+                .jsonPath("$.experience.title").isEqualTo("Title it-exp-one-viewer")
+                .jsonPath("$.experience.experienceType").isEqualTo("SYNTHETIC_TYPE")
+                .jsonPath("$.experience.evidenceLabel").doesNotExist()
+                .jsonPath("$.slug").isEqualTo("it-exp-one")
+                .jsonPath("$.evidenceLabel").isEqualTo("OBSERVED")
+                .jsonPath("$.researchStatus").isEqualTo("NONE")
+                .jsonPath("$.keyProperties.length()").isEqualTo(0)
+                .jsonPath("$.media.length()").isEqualTo(0);
+    }
+
+    @Test
+    void aTopicWithNoLinkedExperienceHasAnExplicitNullExperience() {
+        publishedTopic("it-exp-none");
+
+        client().get().uri("/api/v1/topics/it-exp-none").exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> assertThat(body).contains("\"experience\":null"));
+    }
+
+    @Test
+    void draftAndRetiredLinkedExperiencesAreNotExposed() {
+        long draftTopic = publishedTopic("it-exp-draft");
+        linkedExperience(draftTopic, "it-exp-draft-viewer", "DRAFT");
+        long retiredTopic = publishedTopic("it-exp-retired");
+        linkedExperience(retiredTopic, "it-exp-retired-viewer", "RETIRED");
+
+        for (String slug : new String[] {"it-exp-draft", "it-exp-retired"}) {
+            client().get().uri("/api/v1/topics/" + slug).exchange()
+                    .expectStatus().isOk()
+                    .expectBody(String.class)
+                    .value(body -> assertThat(body).contains("\"experience\":null"));
+        }
+    }
+
+    @Test
+    void aDraftNextToAPublishedExperienceDoesNotCountAsASecondOne() {
+        long topic = publishedTopic("it-exp-mixed");
+        linkedExperience(topic, "it-exp-mixed-draft", "DRAFT");
+        linkedExperience(topic, "it-exp-mixed-live", "PUBLISHED");
+
+        client().get().uri("/api/v1/topics/it-exp-mixed").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.experience.slug").isEqualTo("it-exp-mixed-live");
+    }
+
+    @Test
+    void twoPublishedExperiencesOnOneTopicAreAServerErrorThatLeaksNothing() {
+        long topic = publishedTopic("it-exp-many");
+        linkedExperience(topic, "it-exp-many-a", "PUBLISHED");
+        linkedExperience(topic, "it-exp-many-b", "PUBLISHED");
+
+        client().get().uri("/api/v1/topics/it-exp-many").exchange()
+                .expectStatus().is5xxServerError()
+                .expectHeader().contentTypeCompatibleWith("application/problem+json")
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("urn:exoverse:error:internal-error")
+                .jsonPath("$.detail").isEqualTo("An unexpected error occurred.")
+                .jsonPath("$.experience").doesNotExist()
+                .jsonPath("$.code").doesNotExist();
     }
 }
