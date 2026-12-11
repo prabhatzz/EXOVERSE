@@ -10,6 +10,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.exoverse.experiences.api.dto.ExperienceSummaryDto;
+import com.exoverse.experiences.service.ExperienceService;
+import com.exoverse.experiences.service.MultiplePublishedExperiencesException;
 import com.exoverse.topics.api.dto.Agreement;
 import com.exoverse.topics.api.dto.DiscoveryEventDto;
 import com.exoverse.topics.api.dto.KeyPropertyDto;
@@ -45,8 +48,11 @@ class TopicServiceImplTest {
     @Mock
     private DiscoveryEventRepository events;
 
+    @Mock
+    private ExperienceService experiences;
+
     private TopicService service() {
-        return new TopicServiceImpl(topics, measurements, events, new TopicMapper());
+        return new TopicServiceImpl(topics, measurements, events, experiences, new TopicMapper());
     }
 
     private final Topic topic = topic("trappist-1e");
@@ -70,7 +76,44 @@ class TopicServiceImplTest {
                 .isInstanceOf(TopicNotFoundException.class)
                 .hasMessage("No published topic with slug 'draft-topic'.")
                 .extracting(e -> ((TopicNotFoundException) e).getSlug()).isEqualTo("draft-topic");
-        verifyNoInteractions(measurements, events);
+        verifyNoInteractions(measurements, events, experiences);
+    }
+
+    // ---- experience summary ------------------------------------------------------------------
+
+    private final ExperienceSummaryDto summary =
+            new ExperienceSummaryDto("syn-viewer", "Synthetic viewer", "SYNTHETIC_TYPE");
+
+    @Test
+    void aPublishedExperienceIsIncludedAsItsSummary() {
+        givenTopicWith(List.of());
+        when(experiences.findPublishedSummaryByTopicId(topic.getId())).thenReturn(Optional.of(summary));
+
+        assertThat(service().getBySlug("trappist-1e").experience()).isSameAs(summary);
+    }
+
+    @Test
+    void noPublishedExperienceMeansANullExperienceAndTheRestIsUnchanged() {
+        TopicMeasurement primary = measurement(1L, topic, radius, paper).value("0.92").unit("Earth radii").primary().build();
+        givenTopicWith(List.of(primary));
+        when(experiences.findPublishedSummaryByTopicId(topic.getId())).thenReturn(Optional.empty());
+
+        TopicDetailDto detail = service().getBySlug("trappist-1e");
+
+        assertThat(detail.experience()).isNull();
+        assertThat(detail.slug()).isEqualTo("trappist-1e");
+        assertThat(detail.keyProperties()).extracting(KeyPropertyDto::key).containsExactly("planet_radius");
+        assertThat(detail.media()).isEmpty();
+    }
+
+    @Test
+    void moreThanOnePublishedExperienceFailsTheRequestInsteadOfPickingOne() {
+        givenTopicWith(List.of());
+        when(experiences.findPublishedSummaryByTopicId(topic.getId()))
+                .thenThrow(new MultiplePublishedExperiencesException(topic.getId()));
+
+        assertThatThrownBy(() -> service().getBySlug("trappist-1e"))
+                .isInstanceOf(MultiplePublishedExperiencesException.class);
     }
 
     // ---- key properties ----------------------------------------------------------------------

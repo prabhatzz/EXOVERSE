@@ -1,5 +1,6 @@
 package com.exoverse.topics.service;
 
+import com.exoverse.experiences.service.ExperienceService;
 import com.exoverse.topics.api.dto.KeyPropertyDto;
 import com.exoverse.topics.api.dto.TopicDetailDto;
 import com.exoverse.topics.domain.Topic;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>The rules, from v0.3 section 23: code never chooses a primary measurement (a reviewer
  * does), nothing is averaged, and a property with no published primary is simply left out.
+ * The experience summary comes from the Experiences module's public service, never its tables.
  */
 @Service
 @Transactional(readOnly = true)
@@ -34,13 +36,15 @@ public class TopicServiceImpl implements TopicService {
     private final TopicRepository topics;
     private final TopicMeasurementRepository measurements;
     private final DiscoveryEventRepository events;
+    private final ExperienceService experiences;
     private final TopicMapper mapper;
 
     public TopicServiceImpl(TopicRepository topics, TopicMeasurementRepository measurements,
-            DiscoveryEventRepository events, TopicMapper mapper) {
+            DiscoveryEventRepository events, ExperienceService experiences, TopicMapper mapper) {
         this.topics = topics;
         this.measurements = measurements;
         this.events = events;
+        this.experiences = experiences;
         this.mapper = mapper;
     }
 
@@ -49,7 +53,8 @@ public class TopicServiceImpl implements TopicService {
         Topic topic = topics.findPublishedBySlug(slug).orElseThrow(() -> new TopicNotFoundException(slug));
         List<KeyPropertyDto> keyProperties =
                 keyProperties(topic, measurements.findCurrentPublishedByTopicId(topic.getId()));
-        return mapper.toDetail(topic, keyProperties, events.findTimelineByTopicId(topic.getId()));
+        return mapper.toDetail(topic, keyProperties, events.findTimelineByTopicId(topic.getId()),
+                experiences.findPublishedSummaryByTopicId(topic.getId()).orElse(null));
     }
 
     /**

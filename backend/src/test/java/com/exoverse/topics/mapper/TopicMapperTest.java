@@ -8,6 +8,7 @@ import static com.exoverse.topics.TestEntities.sourceWithDate;
 import static com.exoverse.topics.TestEntities.topic;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.exoverse.experiences.api.dto.ExperienceSummaryDto;
 import com.exoverse.topics.api.dto.Agreement;
 import com.exoverse.topics.api.dto.CategoryDto;
 import com.exoverse.topics.api.dto.DiscoveryEventDto;
@@ -230,7 +231,7 @@ class TopicMapperTest {
         ReflectionTestUtils.setField(topic, "shortDescription", "A short hook.");
         ReflectionTestUtils.setField(topic, "longDescription", "A longer overview.");
 
-        TopicDetailDto dto = mapper.toDetail(topic, List.of(), List.of());
+        TopicDetailDto dto = mapper.toDetail(topic, List.of(), List.of(), null);
 
         assertThat(dto.slug()).isEqualTo("trappist-1e");
         assertThat(dto.name()).isEqualTo("Name of trappist-1e");
@@ -244,7 +245,7 @@ class TopicMapperTest {
 
     @Test
     void absentDescriptionsStayNull() {
-        TopicDetailDto dto = mapper.toDetail(topic, List.of(), List.of());
+        TopicDetailDto dto = mapper.toDetail(topic, List.of(), List.of(), null);
 
         assertThat(dto.hook()).isNull();
         assertThat(dto.overview()).isNull();
@@ -253,8 +254,16 @@ class TopicMapperTest {
     }
 
     @Test
+    void theExperienceSummaryIsPassedThroughAndAbsenceStaysNull() {
+        ExperienceSummaryDto summary = new ExperienceSummaryDto("syn-viewer", "Synthetic viewer", "SYNTHETIC_TYPE");
+
+        assertThat(mapper.toDetail(topic, List.of(), List.of(), summary).experience()).isSameAs(summary);
+        assertThat(mapper.toDetail(topic, List.of(), List.of(), null).experience()).isNull();
+    }
+
+    @Test
     void mediaIsAnEmptyCollectionNotNull() {
-        TopicDetailDto dto = mapper.toDetail(topic, List.of(), List.of());
+        TopicDetailDto dto = mapper.toDetail(topic, List.of(), List.of(), null);
 
         assertThat(dto.media()).isNotNull().isEmpty();
         assertThat(dto.keyProperties()).isNotNull().isEmpty();
@@ -271,7 +280,7 @@ class TopicMapperTest {
         List<com.exoverse.topics.domain.DiscoveryEvent> events = List.of(
                 event(1L, topic, 2016, null, null), event(2L, topic, 2017, null, null));
 
-        TopicDetailDto dto = mapper.toDetail(topic, List.of(key), events);
+        TopicDetailDto dto = mapper.toDetail(topic, List.of(key), events, null);
 
         assertThat(dto.sources()).extracting(SourceDto::referenceLabel).containsExactly("Agol et al. 2021", "Second");
         assertThat(dto.discoveryTimeline()).extracting(DiscoveryEventDto::year).containsExactly(2016, 2017);
@@ -283,7 +292,8 @@ class TopicMapperTest {
     @Test
     void noDtoExposesADatabaseId() {
         Stream.of(TopicDetailDto.class, CategoryDto.class, KeyPropertyDto.class, UncertaintyDto.class,
-                        ReferenceDto.class, SourceDto.class, DiscoveryEventDto.class, MediaDto.class)
+                        ReferenceDto.class, SourceDto.class, DiscoveryEventDto.class, MediaDto.class,
+                        ExperienceSummaryDto.class)
                 .flatMap(type -> Stream.of(type.getRecordComponents()))
                 .map(RecordComponent::getName)
                 .filter(name -> !name.equals("arxivId")) // a public arXiv identifier, not a database id
