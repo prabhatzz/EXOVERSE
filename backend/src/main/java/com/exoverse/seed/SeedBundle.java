@@ -2,7 +2,7 @@ package com.exoverse.seed;
 
 import com.exoverse.topics.domain.DatePrecision;
 import com.exoverse.topics.domain.EventType;
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.LimitFlag;
 import com.exoverse.topics.domain.PublicationStatus;
 import com.exoverse.topics.domain.ResearchStatus;

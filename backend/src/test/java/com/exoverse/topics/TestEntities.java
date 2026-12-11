@@ -4,7 +4,7 @@ import com.exoverse.topics.domain.Category;
 import com.exoverse.topics.domain.DatePrecision;
 import com.exoverse.topics.domain.DiscoveryEvent;
 import com.exoverse.topics.domain.EventType;
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.LimitFlag;
 import com.exoverse.topics.domain.PropertyDefinition;
 import com.exoverse.topics.domain.PublicationStatus;

@@ -11,7 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.exoverse.topics.api.dto.CategoryDto;
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.ResearchStatus;
 import com.exoverse.topics.search.api.dto.TopicSearchItemDto;
 import com.exoverse.topics.search.api.dto.TopicSearchPageDto;

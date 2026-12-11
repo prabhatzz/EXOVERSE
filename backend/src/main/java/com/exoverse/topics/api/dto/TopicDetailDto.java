@@ -1,6 +1,6 @@
 package com.exoverse.topics.api.dto;
 
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.ResearchStatus;
 import java.util.List;
 

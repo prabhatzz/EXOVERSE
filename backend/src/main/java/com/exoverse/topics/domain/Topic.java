@@ -1,5 +1,6 @@
 package com.exoverse.topics.domain;
 
+import com.exoverse.common.domain.EvidenceLabel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

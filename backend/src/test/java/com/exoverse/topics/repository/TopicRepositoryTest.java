@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.exoverse.support.AbstractDatabaseTest;
 import com.exoverse.support.SchemaFixture;
 import com.exoverse.topics.domain.DatePrecision;
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.PublicationStatus;
 import com.exoverse.topics.domain.ResearchStatus;
 import com.exoverse.topics.domain.Source;

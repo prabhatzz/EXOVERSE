@@ -22,7 +22,7 @@ import com.exoverse.topics.api.dto.ReferenceDto;
 import com.exoverse.topics.api.dto.TopicDetailDto;
 import com.exoverse.topics.api.dto.UncertaintyDto;
 import com.exoverse.topics.domain.DatePrecision;
-import com.exoverse.topics.domain.EvidenceLabel;
+import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.domain.LimitFlag;
 import com.exoverse.topics.domain.ResearchStatus;
 import com.exoverse.topics.domain.ValueKind;

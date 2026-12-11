@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.exoverse.common.config.CorsProperties;
 import com.exoverse.common.config.WebConfig;
+import com.exoverse.common.exception.ResourceNotFoundException;
+import com.exoverse.experiences.service.ExperienceNotFoundException;
 import com.exoverse.topics.service.TopicNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -94,6 +96,50 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value("TOPIC_NOT_FOUND"));
     }
 
+    /** Proves the handler works from the common abstraction alone, with no feature exception involved. */
+    @Test
+    void mapsAnyResourceNotFoundSubclassFromItsOwnProblemFields() throws Exception {
+        mockMvc.perform(get("/api/v1/test/synthetic-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:synthetic-not-found"))
+                .andExpect(jsonPath("$.title").value("Synthetic Not Found"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("No synthetic thing 'x'."))
+                .andExpect(jsonPath("$.code").value("SYNTHETIC_NOT_FOUND"));
+    }
+
+    @Test
+    void featureNotFoundExceptionsAreResourceNotFoundExceptions() {
+        org.assertj.core.api.Assertions.assertThat(new TopicNotFoundException("x"))
+                .isInstanceOf(ResourceNotFoundException.class);
+        org.assertj.core.api.Assertions.assertThat(new ExperienceNotFoundException("x"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void theGlobalHandlerSourceReferencesNoFeatureModule() throws java.io.IOException {
+        String source = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/exoverse/common/api/GlobalExceptionHandler.java"));
+        org.assertj.core.api.Assertions.assertThat(source)
+                .doesNotContain("com.exoverse.topics")
+                .doesNotContain("com.exoverse.experiences")
+                .doesNotContain("TopicNotFoundException")
+                .doesNotContain("ExperienceNotFoundException");
+    }
+
+    @Test
+    void mapsExperienceNotFoundToA404ProblemDetailWithItsCode() throws Exception {
+        mockMvc.perform(get("/api/v1/test/experience-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:experience-not-found"))
+                .andExpect(jsonPath("$.title").value("Experience Not Found"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("No published experience with slug 'missing'."))
+                .andExpect(jsonPath("$.code").value("EXPERIENCE_NOT_FOUND"));
+    }
+
     @Test
     void mapsPathVariableValidationFailureToTheValidationProblemDetail() throws Exception {
         mockMvc.perform(get("/api/v1/test/validated/NOT_ALLOWED"))
@@ -138,6 +184,16 @@ class GlobalExceptionHandlerTest {
             throw new TopicNotFoundException("missing");
         }
 
+        @GetMapping("/synthetic-not-found")
+        void syntheticNotFound() {
+            throw new SyntheticNotFoundException();
+        }
+
+        @GetMapping("/experience-not-found")
+        void experienceNotFound() {
+            throw new ExperienceNotFoundException("missing");
+        }
+
         @GetMapping("/validated/{code}")
         void validated(@PathVariable @Pattern(regexp = "[a-z]+", message = "must be lowercase letters") String code) {
             // Validated by Spring MVC before reaching method body
@@ -145,5 +201,12 @@ class GlobalExceptionHandlerTest {
     }
 
     record SamplePayload(@NotBlank String name) {
+    }
+
+    static class SyntheticNotFoundException extends ResourceNotFoundException {
+        SyntheticNotFoundException() {
+            super("No synthetic thing 'x'.", java.net.URI.create("urn:exoverse:error:synthetic-not-found"),
+                    "Synthetic Not Found", "SYNTHETIC_NOT_FOUND");
+        }
     }
 }
