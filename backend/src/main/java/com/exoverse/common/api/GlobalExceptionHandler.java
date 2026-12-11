@@ -1,6 +1,6 @@
 package com.exoverse.common.api;
 
-import com.exoverse.topics.service.TopicNotFoundException;
+import com.exoverse.common.exception.ResourceNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.List;
@@ -26,7 +26,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final URI VALIDATION_ERROR_TYPE = URI.create("urn:exoverse:error:validation-failed");
     private static final URI INTERNAL_ERROR_TYPE = URI.create("urn:exoverse:error:internal-error");
-    private static final URI TOPIC_NOT_FOUND_TYPE = URI.create("urn:exoverse:error:topic-not-found");
 
     @Override
     protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
@@ -78,12 +77,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(problem);
     }
 
-    @ExceptionHandler(TopicNotFoundException.class)
-    public ProblemDetail handleTopicNotFound(TopicNotFoundException ex) {
+    /** Every feature's "not found" exception extends {@link ResourceNotFoundException}, which supplies the problem fields. */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleResourceNotFound(ResourceNotFoundException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        problem.setType(TOPIC_NOT_FOUND_TYPE);
-        problem.setTitle("Topic Not Found");
-        problem.setProperty("code", "TOPIC_NOT_FOUND");
+        problem.setType(ex.getProblemType());
+        problem.setTitle(ex.getProblemTitle());
+        problem.setProperty("code", ex.getCode());
         return problem;
     }
 
