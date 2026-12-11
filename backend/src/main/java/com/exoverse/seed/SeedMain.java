@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
  * <pre>
  *   --bundle &lt;directory&gt;   required: the folder holding bundle.json and measurements.json
  *   --relationships &lt;directory&gt;  instead of --bundle: the folder holding relationships.json
+ *   --experiences &lt;directory&gt;  instead of --bundle: the folder holding experiences.json
  *   --fixtures &lt;directory&gt; the committed archive fixtures that fixture-origin rows are checked
  *                         against (default: src/test/resources/fixtures/nasa)
  *   --apply               write to the database (without it, the run is a read-only dry run)
@@ -49,6 +50,7 @@ public final class SeedMain {
     public static int run(String[] args, Map<String, String> env, PrintStream out, PrintStream err) {
         String bundleDirectory = null;
         String relationshipsDirectory = null;
+        String experiencesDirectory = null;
         boolean fixturesGiven = false;
         String fixtureDirectory = DEFAULT_FIXTURE_DIRECTORY;
         boolean apply = false;
@@ -67,6 +69,12 @@ public final class SeedMain {
                     }
                     relationshipsDirectory = args[++i];
                 }
+                case "--experiences" -> {
+                    if (i + 1 >= args.length) {
+                        return usage(err, "--experiences needs a directory");
+                    }
+                    experiencesDirectory = args[++i];
+                }
                 case "--fixtures" -> {
                     if (i + 1 >= args.length) {
                         return usage(err, "--fixtures needs a directory");
@@ -81,13 +89,15 @@ public final class SeedMain {
                 }
             }
         }
-        if (bundleDirectory == null && relationshipsDirectory == null) {
+        int chosen = (bundleDirectory != null ? 1 : 0) + (relationshipsDirectory != null ? 1 : 0)
+                + (experiencesDirectory != null ? 1 : 0);
+        if (chosen == 0) {
             return usage(err, "--bundle is required");
         }
-        if (bundleDirectory != null && relationshipsDirectory != null) {
-            return usage(err, "--bundle and --relationships cannot be combined; run them separately");
+        if (chosen > 1) {
+            return usage(err, "--bundle, --relationships and --experiences cannot be combined; run them separately");
         }
-        if (relationshipsDirectory != null && fixturesGiven) {
+        if (bundleDirectory == null && fixturesGiven) {
             return usage(err, "--fixtures applies only to --bundle");
         }
         String url = env.get("DB_URL");
@@ -104,7 +114,8 @@ public final class SeedMain {
         if (!LOCAL_HOSTS.contains(host.toLowerCase()) && !allowRemote) {
             return usage(err, "the target host '" + host + "' is not local; pass --allow-remote to confirm");
         }
-        String chosenDirectory = bundleDirectory != null ? bundleDirectory : relationshipsDirectory;
+        String chosenDirectory = bundleDirectory != null ? bundleDirectory
+                : relationshipsDirectory != null ? relationshipsDirectory : experiencesDirectory;
         Path directory = Path.of(chosenDirectory);
         if (!Files.isDirectory(directory)) {
             return usage(err, "the bundle directory does not exist: " + chosenDirectory);
@@ -118,6 +129,15 @@ public final class SeedMain {
                 try (Connection connection = DriverManager.getConnection(url, user, password)) {
                     RelationshipSeedLoader loader = new RelationshipSeedLoader(connection);
                     SeedReport report = apply ? loader.apply(relationships) : loader.plan(relationships);
+                    out.print(report.format());
+                }
+                return 0;
+            }
+            if (experiencesDirectory != null) {
+                ExperienceBundle experiences = ExperienceBundleReader.read(directory);
+                try (Connection connection = DriverManager.getConnection(url, user, password)) {
+                    ExperienceSeedLoader loader = new ExperienceSeedLoader(connection);
+                    SeedReport report = apply ? loader.apply(experiences) : loader.plan(experiences);
                     out.print(report.format());
                 }
                 return 0;
@@ -142,6 +162,7 @@ public final class SeedMain {
         err.println("Usage error: " + message);
         err.println("Usage: SeedMain --bundle <directory> [--fixtures <directory>] [--apply] [--allow-remote]");
         err.println("   or: SeedMain --relationships <directory> [--apply] [--allow-remote]");
+        err.println("   or: SeedMain --experiences <directory> [--apply] [--allow-remote]");
         err.println("Environment: DB_URL, DB_USERNAME, DB_PASSWORD (required, no defaults)");
         return 2;
     }
