@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none" stroke="#a7b4c7" stroke-width="1.5">
+  <!-- Illustrative only: a plain sphere outline with a latitude/longitude grid. It depicts no surface, colour or atmosphere. -->
+  <circle cx="320" cy="180" r="140"/>
+  <g stroke-opacity="0.55" stroke-width="1">
+    <ellipse cx="320" cy="180" rx="140" ry="46"/>
+    <ellipse cx="320" cy="180" rx="140" ry="98"/>
+    <path d="M180 180h280"/>
+    <ellipse cx="320" cy="180" rx="46" ry="140"/>
+    <ellipse cx="320" cy="180" rx="98" ry="140"/>
+    <path d="M320 40v280"/>
+  </g>
+</svg>

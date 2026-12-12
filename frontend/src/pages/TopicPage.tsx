@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router";
+import { ExperienceLauncher } from "../features/experience/components/ExperienceLauncher";
 import { DiscoveryTimeline } from "../features/topic/components/DiscoveryTimeline";
 import { ExploreTheScience } from "../features/topic/components/ExploreTheScience";
 import { RelatedTopics } from "../features/topic/components/RelatedTopics";
@@ -39,6 +40,7 @@ export function TopicPage() {
       {topic.overview.trim().split(/\r?\n\s*\r?\n/).map((text, i) =>
         <p key={i} className="mt-3 max-w-prose whitespace-pre-line leading-relaxed">{text}</p>)}
     </section>}
+    {topic.experience && <ExperienceLauncher experience={topic.experience} />}
     <ExploreTheScience properties={topic.keyProperties} />
     <DiscoveryTimeline events={topic.discoveryTimeline} />
     <RelatedTopics slug={slug} />

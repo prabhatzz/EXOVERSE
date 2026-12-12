@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { expect, it } from "vitest";
 import { routes } from "../app/router";
 import { shouldRetry } from "../lib/queryClient";
+import { experienceSummary, experienceUrl } from "../test/experienceFixtures";
 import { server } from "../test/msw/server";
 import { problemResponse } from "../test/searchFixtures";
 import { detailUrl, emptyRelated, fullTopic, makeTopic, related, relatedUrl, source } from "../test/topicFixtures";
@@ -71,6 +72,29 @@ it("keeps a loaded topic visible when a background refetch fails", async () => {
   expect(screen.getByText("Synthetic introduction.")).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.queryByText("Topic unavailable")).not.toBeInTheDocument();
+});
+
+it("shows the experience launcher only when the topic has one, between Overview and Explore the Science", async () => {
+  let experienceCalls = 0;
+  server.use(http.get(detailUrl, ({ params }) => HttpResponse.json(params.slug === "with-experience"
+    ? makeTopic({ ...fullTopic, slug: "with-experience", experience: experienceSummary }) : fullTopic)),
+  http.get(experienceUrl, () => { experienceCalls++; return HttpResponse.json({}); }), emptyRelated);
+
+  open();
+  await screen.findByRole("heading", { name: fullTopic.name });
+  expect(screen.queryByRole("button", { name: "Launch experience" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Visualization")).not.toBeInTheDocument();
+  cleanup();
+
+  open("with-experience");
+  await screen.findByRole("heading", { name: fullTopic.name });
+  const launcher = screen.getByRole("region", { name: experienceSummary.title });
+  expect(within(launcher).getByRole("button", { name: "Launch experience" })).toBeVisible();
+  const overview = screen.getByRole("heading", { name: "Overview" });
+  const science = screen.getByRole("button", { name: /Explore the science/i });
+  expect(overview.compareDocumentPosition(launcher) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(launcher.compareDocumentPosition(science) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(experienceCalls).toBe(0); // nothing is fetched until Launch
 });
 
 it("retains timeline order, date precision and source provenance", async () => {

@@ -5,7 +5,7 @@ import { makeItem } from "./searchFixtures";
 export function makeTopic(overrides: Partial<TopicDetail> = {}): TopicDetail {
   return {
     ...makeItem(), researchStatusNote: null, overview: null,
-    keyProperties: [], discoveryTimeline: [], sources: [], media: [], ...overrides,
+    keyProperties: [], discoveryTimeline: [], sources: [], media: [], experience: null, ...overrides,
   };
 }
 

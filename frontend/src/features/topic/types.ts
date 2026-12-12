@@ -1,4 +1,5 @@
 import type { EvidenceLabel, ResearchStatus } from "../../lib/scientificLabels";
+import type { ExperienceSummary } from "../experience/types";
 
 export interface Citation {
   referenceLabel: string;
@@ -56,6 +57,8 @@ export interface TopicDetail {
   discoveryTimeline: DiscoveryEvent[];
   sources: Source[];
   media: Record<string, never>[];
+  /** The topic's one published experience; the API sends an explicit null when there is none. */
+  experience: ExperienceSummary | null;
 }
 
 export interface RelatedTopicsDto {
