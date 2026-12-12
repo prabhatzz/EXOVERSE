@@ -13,11 +13,12 @@ Cinematic space-exploration platform ("Worlds beyond our own"). Solo portfolio a
 The authoritative documents are in `docs/` as Markdown files. Use these exact filenames:
 - `docs/Exoverse — Software Requirements Specification.md` (SRS v2.0, the requirements)
 - `docs/Exoverse — Technical Blueprint.md` (Technical Blueprint v0.4, the architecture and the milestone plan in section 7)
+- `docs/Exoverse — Technical Blueprint v0.3.md` (Technical Blueprint v0.3, the base blueprint that v0.4 extends)
 - `docs/Exoverse — Homepage Visual Breakdown.md` (Homepage Visual Breakdown v0.2)
 - `docs/Exoverse — Visual Requirements & Design Guide.md` (Visual Requirements & Design Guide v2.0)
 - `docs/Exoverse — Scope Alignment ML, AI Assistant and Roadmap.md` (Scope Alignment v0.1, working draft — not an approved strategy)
 - `docs/EXOVERSE_PERFORMANCE_AND_SCALABILITY.md` (Performance and Scalability Architecture — engineering guidance for current and future milestones; distinguishes current baseline from target M8+ infrastructure and proposed targets)
-- Blueprint v0.4 is delta-style: sections marked "Unchanged" refer to Blueprint v0.3, which is not in this repo. If you need a v0.3 detail that is unavailable, STOP and ask me. Do not invent missing requirements or architecture.
+- Blueprint v0.4 is delta-style, and both versions are in `docs/`. Read them together: v0.3 is the base, v0.4 supersedes or amends only the sections it marks as changed, and sections v0.4 marks "Unchanged" follow v0.3. v0.4 does not pull Release 2 (M9 to M17) work into earlier milestones. If the two conflict or a detail is missing from both, STOP and ask me. Do not invent missing requirements or architecture.
 - If code and docs disagree, stop and tell me. Do not invent scope.
 - ML scope is exactly three Labs (Exoplanet Finder, Mars Rover Terrain Segmentation, Spacecraft Anomaly Detection) plus the AI Astronomy Research Assistant. Nothing else.
 - Flyway is for schema migrations only. ML prediction batches use a dedicated reviewed importer (M12).
