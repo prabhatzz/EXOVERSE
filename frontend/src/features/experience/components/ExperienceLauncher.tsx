@@ -58,8 +58,10 @@ const REDUCED_MOTION_MESSAGE = "Your device is set to reduce motion, so a static
  * Offers the topic's experience behind an explicit Launch. Nothing is fetched, imported or probed
  * until then. Every state renders inside one fixed-proportion frame, so nothing shifts.
  */
-export function ExperienceLauncher({ experience, loadScene = importScene }: {
+export function ExperienceLauncher({ experience, showEvidence = true, loadScene = importScene }: {
   experience: ExperienceSummary;
+  /** Topic experiences always show their evidence label. Only the local demo, whose data makes no scientific claim, hides it. */
+  showEvidence?: boolean;
   /** Replaceable in tests only; jsdom cannot run the real scene. */
   loadScene?: () => Promise<SceneModule>;
 }) {
@@ -142,9 +144,9 @@ export function ExperienceLauncher({ experience, loadScene = importScene }: {
             under the sphere, so it lies over the foot of the frame. */}
         <figure className="relative grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] sm:block">
           <Scene experience={query.data} controlsSlot={controlsSlot} onContextLost={markContextLost} />
-          <p className="absolute left-3 top-3 rounded bg-void/80 px-2 py-1 text-sm">
+          {showEvidence && <p className="absolute left-3 top-3 rounded bg-void/80 px-2 py-1 text-sm">
             <span className="sr-only">Evidence: </span><EvidenceBadge evidence={query.data.evidenceLabel} />
-          </p>
+          </p>}
           <figcaption className="bg-void/80 px-2 py-1 text-xs text-mist sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-2 sm:text-sm">
             <CaptionText />
           </figcaption>

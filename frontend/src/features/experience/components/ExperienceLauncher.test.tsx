@@ -111,6 +111,32 @@ it("on Launch, starts the scene chunk and the experience request in parallel, in
   expect(frame()).toBe(reserved);
 });
 
+it("hides the evidence badge only when showEvidence is false (the local demo's option), leaving the caption", async () => {
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ExperienceLauncher experience={experienceSummary} showEvidence={false} loadScene={() => Promise.resolve(sceneModule)} />
+  </QueryClientProvider>);
+  await user.click(screen.getByRole("button", { name: "Launch experience" }));
+
+  await screen.findByText(`Fake scene: ${experienceDetail.title}`);
+  expect(screen.queryByText(/Evidence:/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Hypothesis")).not.toBeInTheDocument();
+  expect(screen.getByText(/Illustrative visualization\. Shape only/)).toBeVisible();
+});
+
+it("shows the evidence badge by default and with showEvidence true", async () => {
+  for (const props of [{}, { showEvidence: true }]) {
+    const user = userEvent.setup();
+    const { unmount } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ExperienceLauncher experience={experienceSummary} loadScene={() => Promise.resolve(sceneModule)} {...props} />
+    </QueryClientProvider>);
+    await user.click(screen.getByRole("button", { name: "Launch experience" }));
+    await screen.findByText(`Fake scene: ${experienceDetail.title}`);
+    expect(screen.getByText("Hypothesis").parentElement).toHaveTextContent("Evidence: Hypothesis");
+    unmount();
+  }
+});
+
 it("captions the open viewer with its image class and the disclaimer, below the canvas on phones", async () => {
   const user = renderLauncher(() => Promise.resolve(sceneModule));
   await user.click(screen.getByRole("button", { name: "Launch experience" }));
