@@ -12,8 +12,8 @@ function open(dev: boolean, path: string) {
 const paths = (dev: boolean) => buildRoutes(dev)[0]!.children!.map(route => route.path ?? "(index)");
 
 it("adds the demo route in development only, leaving every other route as it was", () => {
-  expect(paths(false)).toEqual(["(index)", "topic/:slug", "*"]);
-  expect(paths(true)).toEqual(["(index)", "topic/:slug", "dev/planet-viewer-demo", "*"]);
+  expect(paths(false)).toEqual(["(index)", "explore", "topic/:slug", "*"]);
+  expect(paths(true)).toEqual(["(index)", "explore", "topic/:slug", "dev/planet-viewer-demo", "*"]);
 });
 
 it("serves the demo page in development", async () => {

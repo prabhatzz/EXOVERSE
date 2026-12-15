@@ -6,7 +6,8 @@ import com.exoverse.topics.domain.ResearchStatus;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Summary item returned by {@code GET /api/v1/topics/search}.
+ * Summary item returned by {@code GET /api/v1/topics/search} and by the topic list,
+ * {@code GET /api/v1/topics} (M4 Explore page).
  *
  * <p>{@code hook} maps from {@code topic.short_description} (nullable when a topic has no short
  * description). {@code evidenceLabel} and {@code researchStatus} remain separate scientific

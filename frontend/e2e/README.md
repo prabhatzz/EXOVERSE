@@ -1,7 +1,9 @@
 # End-to-end tests (Playwright)
 
-One journey test, Home → Search → Topic page, against the real backend and MySQL. It is the M3 exit
-gate's end-to-end test and covers the M4 homepage.
+Two journey tests against the real backend and MySQL:
+
+- Home → Search → Topic page: the M3 exit gate's end-to-end test, which also covers the M4 homepage.
+- Home → a collection card → that collection on the Explore page → Topic page (M4).
 
 ## Run locally
 
@@ -18,5 +20,5 @@ Overrides: `EXOVERSE_MYSQL_CONTAINER`, `MYSQL_ROOT_PASSWORD` and `MYSQL_PORT` (d
 
 ## Not in CI yet
 
-CI has no MySQL service or backend for the frontend job, so this test runs locally only. Running it in
+CI has no MySQL service or backend for the frontend job, so these tests run locally only. Running them in
 CI belongs with the Compose services for the backend and frontend (TRAPPIST-1e Visitor Plan C2 and C4; M8).

@@ -8,7 +8,7 @@ export function TopNav() {
         <Link to="/" className="text-lg font-semibold tracking-wide text-starlight">
           Exoverse
         </Link>
-        <Link to="/#explore" className="inline-flex min-h-11 items-center text-mist hover:text-starlight">
+        <Link to="/explore" className="inline-flex min-h-11 items-center text-mist hover:text-starlight">
           Explore
         </Link>
         <div className="ml-auto flex w-full justify-end">

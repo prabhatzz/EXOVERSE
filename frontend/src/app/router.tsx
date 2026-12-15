@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import { ExplorePage } from "../pages/ExplorePage";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { TopicPage } from "../pages/TopicPage";
@@ -21,6 +22,7 @@ export function buildRoutes(withDemo: boolean): RouteObject[] {
       element: <AppShell />,
       children: [
         { index: true, element: <HomePage /> },
+        { path: "explore", element: <ExplorePage /> },
         { path: "topic/:slug", element: <TopicPage /> },
         ...(withDemo ? demoRoutes : []),
         { path: "*", element: <NotFoundPage /> },

@@ -38,7 +38,7 @@ it("shows the static placeholder hero with the title, tagline and a link to the 
   await screen.findByText("Synthetic First");
 });
 
-it("lists the collections in the server's order with their published-topic counts, without links yet", async () => {
+it("lists the collections in the server's order with their published-topic counts", async () => {
   server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
   open();
   const section = screen.getByRole("region", { name: "Explore" });
@@ -48,7 +48,17 @@ it("lists the collections in the server's order with their published-topic count
   expect(cards[0]).toHaveTextContent("2 published topics");
   expect(cards[1]).toHaveTextContent("1 published topic");
   expect(cards[2]).toHaveTextContent("No published topics yet");
-  expect(within(section).queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("links each collection with published topics to its Explore page, and an empty one nowhere", async () => {
+  server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
+  open();
+  const section = screen.getByRole("region", { name: "Explore" });
+  const cards = await within(section).findAllByRole("listitem");
+  expect(within(cards[0]!).getByRole("link", { name: "Synthetic First" })).toHaveAttribute("href", "/explore?category=syn-first");
+  expect(within(cards[1]!).getByRole("link", { name: "Synthetic Single" })).toHaveAttribute("href", "/explore?category=syn-single");
+  expect(within(cards[2]!).queryByRole("link")).not.toBeInTheDocument();
+  expect(within(cards[2]!).getByRole("heading", { level: 3, name: "Synthetic Empty" })).toBeVisible();
 });
 
 it("words the count for zero, one and many topics", () => {
@@ -90,12 +100,22 @@ it("says so when no collection exists yet", async () => {
   expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 });
 
-it("offers Explore in the primary navigation, and it moves focus to the Explore section", async () => {
+it("moves focus to the Explore section when the hero link is followed", async () => {
   server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
+  const user = open();
+  await user.click(screen.getByRole("link", { name: "Explore the collections" }));
+  expect(screen.getByRole("heading", { name: "Explore", level: 2 })).toHaveFocus();
+});
+
+it("offers Explore in the primary navigation, leading to the Explore page", async () => {
+  server.use(
+    http.get(categoriesUrl, () => HttpResponse.json(categories)),
+    http.get("*/api/v1/topics", () => HttpResponse.json({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 })),
+  );
   const user = open();
   const nav = screen.getByRole("navigation", { name: "Primary" });
   const explore = within(nav).getByRole("link", { name: "Explore" });
-  expect(explore).toHaveAttribute("href", "/#explore");
+  expect(explore).toHaveAttribute("href", "/explore");
   await user.click(explore);
-  expect(screen.getByRole("heading", { name: "Explore", level: 2 })).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toHaveFocus();
 });
