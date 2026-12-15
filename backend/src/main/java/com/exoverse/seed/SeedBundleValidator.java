@@ -239,6 +239,10 @@ public final class SeedBundleValidator {
                         + "which MySQL's collation treats as the same value");
             }
         }
+        // M4 curation checklist: each listed source must also be VERIFIED (requireVerifiedSource below)
+        if (topic.sourceIdentities().isEmpty()) {
+            errors.add(label + ": lists no sources (a published topic needs at least one VERIFIED source)");
+        }
         Set<String> listed = new HashSet<>();
         for (String identity : topic.sourceIdentities()) {
             if (!listed.add(identity)) {
