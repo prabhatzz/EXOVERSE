@@ -103,6 +103,26 @@ class SeedBundleValidatorTest {
         assertRejected(b -> b.source(0).put("verificationStatus", "UNVERIFIED"), "needs VERIFIED sources");
     }
 
+    // ---- M4 curation checklist: every topic cites at least one VERIFIED source ------------------
+
+    @Test
+    void aTopicThatListsNoSourcesIsRefusedAndNothingElseIsBlamed() {
+        assertThat(problemsAfter(b -> b.topic().put("sourceIdentities", List.of())))
+                .containsExactly("topic 'synthetic-world': lists no sources (a published topic needs at least one "
+                        + "VERIFIED source)");
+    }
+
+    @Test
+    void aTopicThatListsOneVerifiedSourcePassesTheSourceCheck() {
+        assertThat(problemsAfter(b -> b.topic().put("sourceIdentities", List.of(SeedTestBundles.ID_A)))).isEmpty();
+    }
+
+    @Test
+    void aMissingOrBlankSourceListIsStillRefusedWhenTheBundleIsRead() {
+        assertReadFails(b -> b.topic().remove("sourceIdentities"), "sourceIdentities must be a JSON array");
+        assertReadFails(b -> b.topic().put("sourceIdentities", List.of(" ")), "must contain only non-blank strings");
+    }
+
     @Test
     void draftAndRetiredRecordsAreNotSeeded() {
         assertRejected(b -> b.topic().put("publicationStatus", "DRAFT"), "only approved, PUBLISHED topics");

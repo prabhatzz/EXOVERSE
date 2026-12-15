@@ -8,6 +8,8 @@ This folder is where the **reviewed, version-controlled seed bundle** for TRAPPI
 
 The loader and its tests exist and are exercised only with a clearly synthetic bundle (`SeedTestBundles` in the test sources).
 
+Before a topic enters any bundle, it passes the M4 content curation checklist (`docs/M4_CONTENT_CURATION_CHECKLIST.md`), which separates what this tooling enforces from what the owner reviews.
+
 ## What the loader guarantees
 
 - **Dry run by default.** Without `--apply` it validates the bundle and compares it with the database on a read-only connection. It writes nothing.
@@ -30,6 +32,7 @@ Rules for the format (the reader rejects anything else):
 - An **unknown field is an error**, and so is a **duplicate JSON key** (Jackson would otherwise keep the last one silently). There is no field for an external record id, a dataset id, media or relationships.
 - `displayOrder` (categories and properties) and, for properties, `minInclusive`, `maxInclusive` and `noPrimary` **must be written explicitly**; nothing defaults.
 - Every topic, source and measurement has an `approval` (`reference` to the selection document, `date`).
+- Every topic lists at least one source in `sourceIdentities`, and each listed source is `VERIFIED`; an empty list is an error.
 - **Decimals are JSON strings** (exact digits). A blank string is an error, and `null` means absent.
 - Sources are referred to by identity (`doi:10.…`, `arxiv:…` or `url:…`), topics by slug, properties by key. No database id appears.
 - Each property declares `valueZeroPolicy` and `uncertaintyZeroPolicy` (`INVALID` or `ALLOWED`), an optional `min`/`max` range, and `noPrimary`. These are owner-approved validity rules; zero is never rejected as a blanket rule.
