@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -10,7 +10,8 @@ import { emptyRelated, makeTopic } from "../../../test/topicFixtures";
 import { makeItem, makePage, problemResponse, SEARCH_URL, searchHandler } from "../../../test/searchFixtures";
 
 function renderApp() {
-  server.use(emptyRelated, ...[alpha, beta].map(item =>
+  // The app opens on the homepage, which lists the collections; an empty list keeps it quiet.
+  server.use(emptyRelated, http.get("*/api/v1/categories", () => HttpResponse.json({ items: [] })), ...[alpha, beta].map(item =>
     http.get(`*/api/v1/topics/${item.slug}`, () => HttpResponse.json(makeTopic(item)))));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: ["/"] });
@@ -224,6 +225,19 @@ describe("TopicSearch keyboard and navigation", () => {
     expect(router.state.location.pathname).toBe("/topic/beta-world");
   });
 
+  it("pressing a suggestion keeps focus in the input, so the list stays open for the click", async () => {
+    server.use(searchHandler([alpha, beta]));
+    const { user } = renderApp();
+
+    await user.type(combobox(), "world");
+    const option = await screen.findByRole("option", { name: /Beta World/ });
+
+    // fireEvent returns false when the default (moving focus away from the input) was prevented.
+    expect(fireEvent.mouseDown(option)).toBe(false);
+    expect(combobox()).toHaveFocus();
+    expect(screen.getByRole("listbox", { name: "Topic suggestions" })).toBeVisible();
+  });
+
   it("encodes unusual slugs in the route", async () => {
     server.use(searchHandler([makeItem({ slug: "a b/c", name: "Odd Slug" })]));
     const { router, user } = renderApp();
@@ -282,6 +296,8 @@ describe("TopicSearch keyboard and navigation", () => {
     expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("link", { name: "Exoverse" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Explore" })).toHaveFocus();
     await user.tab();
     expect(combobox()).toHaveFocus();
     await user.keyboard("alpha");

@@ -24,6 +24,13 @@ body {
   outline-offset: 2px;
 }
 
+/* M4 placeholder hero (VIS-C11): a static plate until the M7 artwork. No image, no animation. */
+.home-hero-placeholder {
+  background:
+    radial-gradient(ellipse at 75% 20%, rgb(112 214 232 / 0.10), transparent 55%),
+    linear-gradient(180deg, var(--color-surface) 0%, var(--color-void) 100%);
+}
+
 .topic-page h2 {
   font-size: clamp(1.375rem, 3vw, 2rem);
   font-weight: 400;
