@@ -184,6 +184,17 @@ There are no textures, timers or animation loops of our own.
   the chunk is lazy and loads only on Launch. R3F registers the whole Three.js namespace as JSX
   elements, so Three.js cannot be tree-shaken through `<Canvas>`. Trimming it is M6 work.
 
+## Local demo (development only)
+
+Until approved experiences are published, `npm run dev` serves the real launcher and viewer with
+clearly synthetic details at `/dev/planet-viewer-demo` (`src/dev/`). It is reached by URL only, with no
+link from the navigation or home page. It needs no backend data: the synthetic details are pre-filled in
+the demo's own query client, so no API request is made and the app's cache and the database are not
+touched. It shows a "Demo · Synthetic" label and no evidence badge (`showEvidence={false}`), since it makes
+no scientific claim. The route is guarded by a literal `import.meta.env.DEV` in `app/router.tsx`, so a
+production build contains neither the route nor the page (checked by searching `dist`). Delete
+`src/dev/`, the route and `showEvidence` once real experiences can be reached from topic pages.
+
 ## Tests and verification
 
 Vitest and React Testing Library, in jsdom:

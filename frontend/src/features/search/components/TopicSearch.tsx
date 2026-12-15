@@ -142,6 +142,9 @@ export function TopicSearch() {
         id={listboxId}
         role="listbox"
         aria-label="Topic suggestions"
+        // Keeps focus in the input when a suggestion is pressed. Without this the input's blur closes
+        // and hides the list before the click lands, so a mouse click never selected anything.
+        onMouseDown={(event) => event.preventDefault()}
         hidden={!showOptions}
         className={
           showOptions

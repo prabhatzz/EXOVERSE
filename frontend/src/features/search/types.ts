@@ -1,6 +1,6 @@
 /**
- * Mirrors the Spring DTOs for GET /api/v1/topics/search (TopicSearchPageDto, TopicSearchItemDto,
- * CategoryDto, EvidenceLabel, ResearchStatus). No other fields exist on the wire.
+ * Mirrors the Spring DTOs for GET /api/v1/topics/search and GET /api/v1/topics (TopicSearchPageDto,
+ * TopicSearchItemDto, CategoryDto, EvidenceLabel, ResearchStatus). No other fields exist on the wire.
  */
 import type { EvidenceLabel, ResearchStatus } from "../../lib/scientificLabels";
 export type { EvidenceLabel, ResearchStatus } from "../../lib/scientificLabels";

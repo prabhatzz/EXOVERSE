@@ -134,6 +134,7 @@ npm run dev     # http://localhost:5173; /api is proxied to the backend on http:
 npm run typecheck
 npm test        # Vitest + React Testing Library + MSW (mocks exist only in tests)
 npm run build
+npm run e2e     # Playwright journey test against the real stack; see frontend/e2e/README.md
 ```
 
 ## 🛠️ Project Status
