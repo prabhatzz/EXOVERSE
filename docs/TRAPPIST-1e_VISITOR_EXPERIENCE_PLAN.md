@@ -76,7 +76,7 @@ Status values: **COMPLETE**, **PARTIALLY COMPLETE**, **NOT IMPLEMENTED**, **BLOC
 | **M6** 3D experience (backend half) | **NOT IMPLEMENTED** | none | `GET /experiences`, `GET /experiences/{slug}` | F3.6 | Lazy asset URLs only | M6 |
 | **M7** Polish (backend half) | **NOT IMPLEMENTED** | Health endpoint; error handler | `GET /providers` for the Sources page; error polish | M5 | | M7 |
 | **M8** AWS launch | **NOT IMPLEMENTED** | none | Dockerfile, deploy workflows, staging and production, HTTPS, RDS, S3/CDN, backups, monitoring, load tests, data migration export | M5, M7 | Perf doc section 11 stages | M8 |
-| **Release 2** (M9 to M17) | **NOT IMPLEMENTED** | none (by design) | All | M8 | Out of scope here | Later |
+| **Release 2** (M9 to M18) | **NOT IMPLEMENTED** | none (by design) | All | M8 | Out of scope here | Later |
 | **Q17** Curated facts and API | **BLOCKED / NEEDS A DECISION** | Proposal in section 3 | Owner approval | | Blocks topic-page frontend | Before F3.5 |
 
 ### 1.4 Frontend work, kept separate

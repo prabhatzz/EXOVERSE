@@ -20,6 +20,18 @@ This version keeps every v1 requirement and ID, and adds the agreed machine-lear
 
 **Preserved without change:** the product principle, the target users, the main content collections, FR-01 to FR-03 and FR-05 to FR-10, FR-12 and FR-13 (FR-12 and FR-13 are extended, not replaced), the Asterion and expansion concepts as later labelled-speculative experiences, the definition of done, and the rule that AI-generated content is never trusted automatically.
 
+**Amendment, 16 December 2026 (records earlier owner decisions).** FR-08, the MediaAsset and Experience rows of section 6, section 6.1 and decision C21 now record four groups of owner decisions:
+- the four visual classes (O1 to O3, 12 December 2026);
+- the `visual_class` name (O7, 12 December 2026);
+- the required poster for portal experiences (O8, 12 December 2026);
+- the astronaut companion rules (VIS-C5, 14 December 2026; VIS-C9, 15 December 2026).
+
+They are defined in Visual Requirements & Design Guide v2.0, sections 14.3 and 1.1. No requirement ID, release or milestone changed, and nothing is scheduled.
+
+**Amendment, 19 December 2026 (owner decision B-J4, option A; records two earlier decisions).** The wormhole illustrative prototype that FR-07 allows is Release 2 scope, not Release 1 (note under FR-07, section 12, decision C22). FR-07's Release 1 experiences are unchanged: one planet viewer and one black-hole visualization. Decision C21 also records Q-H (12 December 2026) and Q-M (14 December 2026), as the owner's decision VIS-C4 requires. No FR ID changed, and no Release 1 scope was added.
+
+**Amendment, 20 December 2026 (owner decision: milestone M18).** The wormhole illustrative prototype is carried by a new Release 2 milestone, M18 Wormhole illustrative prototype, so Release 2 is now milestones M9 to M18 (section 11, section 12, note under FR-07, decision C22; Technical Blueprint v0.4 section 7.1, D28, Q18). Its exit check is the one written for the prototype on 19 December 2026, unchanged. The milestone approval does not approve an experience type (only `PLANET_VIEWER` is approved), any topic content, an evidence label, a visual class, a schedule or any implementation. No FR ID changed, and Release 1 is unchanged.
+
 ## 1. Product vision
 
 Exoverse is an interactive space and universe exploration platform, a cinematic, visual-first digital observatory. It helps people discover what humanity has observed, what scientists are investigating, and what remains theoretical or unknown, through scientifically grounded information, immersive visuals, interactive experiences, machine learning and AI. It combines curated scientific knowledge, connected topic discovery and interactive 3D experiences.
@@ -102,7 +114,7 @@ Main content collections: Exoplanets & Search for Life; Black Holes & Extreme Ob
 | FR-05 | Sources: store source name, URL, access or retrieval date, attribution and licence notes, and verification status | R1 | None |
 | FR-06 | Knowledge graph: a bounded set of related topics for a topic, expandable progressively; the full graph never loads by default | R1 | None |
 | FR-07 | Experiences: list interactive experiences and load their metadata and assets on demand. First experiences: one planet viewer and one black-hole visualization; a wormhole journey may be a clearly labelled illustrative prototype | R1 | None |
-| FR-08 | Media: reference images, videos and 3D assets with captions, attribution, asset type, loading metadata and image class (observation, scientific visualization or artist's impression) | R1 | Extended: image class |
+| FR-08 | Media: reference images, videos and 3D assets with captions, attribution, asset type, loading metadata and visual class (formerly image class): observation, scientific visualization, illustrative visualization or artist's impression. "Hypothetical" is a qualifier, not a class, and a composite never claims a class more observational than its least observational component. A procedurally generated or composed 3D scene carries its own scene class and scene caption on the experience. Every experience presented through the portal has exactly one poster: an image rendered from the scene, with the same class as the scene. Definitions and conditions: Visual Guide v2.0 section 14.3 | R1 | Extended: image class. Amended 16 December 2026 to record owner decisions O1 to O3, O7 and O8 of 12 December 2026 (four classes, scene class, required poster, `visual_class` name) |
 | FR-09 | Accounts: users may register and log in to save topics and keep history; public browsing remains available | R2 | Release reassigned (v1 listed it in the MVP) |
 | FR-10 | My Universe: authenticated users view and manage saved topics and recent history | R2 | Release reassigned |
 | FR-11 | AI Guide: superseded by the AI Astronomy Research Assistant, FR-22 to FR-30. The v1 intent is kept: retrieved context, references, disclosed uncertainty, no speculation presented as verified science | R2 | Expanded |
@@ -110,6 +122,8 @@ Main content collections: Exoplanets & Search for Life; Black Holes & Extreme Ob
 | FR-13 | Responsive and accessible: desktop, tablet and mobile, keyboard navigation, readable contrast, reduced motion, non-WebGL fallbacks | R1 and R2 | Extended: Labs and assistant meet the same rules |
 | FR-31 | Measurement display: a topic page shows one primary value per property, a link to all measurements with their references, "Studies differ" where uncertainties do not overlap, "Updated" for recent revisions, and never an average of different studies | R1 | New (from Blueprint v0.3) |
 | FR-32 | Research status: a topic or claim may carry a separate status "Under investigation" meaning active research or review is ongoing; it is independent of the evidence label | R1 | New (your decision 1) |
+
+> **Note (FR-07, 19 December 2026; owner decision B-J4, option A):** the "clearly labelled illustrative prototype" of a wormhole journey is Release 2 scope, not Release 1. Its milestone is M18 (owner decision, 20 December 2026; Technical Blueprint v0.4 Q18, answered); its experience type is not approved. It illustrates a theoretical object: no wormhole has been observed, and section 2.2 still rules out modelling a physically operational wormhole.
 
 > **Pending amendment note (FR-03, FR-31; not yet normative):** a visitor-first topic-page presentation ("Simple by default. Scientific depth on demand.") is proposed in `docs/UI_UX_REFERENCE.md`, section "Visitor-First Topic Pages". It would present curated plain-language facts first and keep the FR-31 measurement display (primary value, "Studies differ", "Updated", no averaging) in a collapsed "Explore the Science" section. FR-03 and FR-31 wording and IDs are unchanged until a deliberate SRS revision.
 
@@ -154,9 +168,9 @@ Use a shared Topic model for planets, stars, galaxies, phenomena, theories, miss
 | PropertyDefinition and TopicMeasurement | Replace v1 TopicProperty. A definition names the property and its unit; a measurement is one value from one reference, with original and normalized value and unit, uncertainty (plus and minus), value kind, reference, dataset and version, publication date, retrieval date, verification status and publication status. Measurements are appended, never overwritten; a reviewer chooses which is shown first | Replaces TopicProperty (Blueprint v0.3) |
 | TopicRelationship | source topic, target topic, relationship type, short explanation, source reference, display priority | None |
 | Source | title, publisher, URL, retrieval date, publication date if known, licence and attribution, verification status | None |
-| MediaAsset | key or URL, media type, caption, creator or source, licence, dimensions, file size, alt text, 3D format where relevant, image class (observation, scientific visualization, artist's impression) | Image class added |
+| MediaAsset | key or URL, media type, caption, creator or source, licence, dimensions, file size, alt text, 3D format where relevant, visual class (observation, scientific visualization, illustrative visualization, artist's impression; stored as `image_class` in V1 and renamed `visual_class` by a new M6 migration; Visual Guide section 14.3) | Image class added; amended 16 December 2026 (fourth class; renamed visual class) |
 | DiscoveryEvent | topic, date or year, event type (proposal, prediction, detection, observation, mission milestone), description, source | None |
-| Experience | slug, title, type, evidence label, description, asset references, controls, related topics | None |
+| Experience | slug, title, type, evidence label, description, scene class and scene caption (required once published), asset references including the portal poster (exactly one, required for every experience presented through the portal), controls, related topics | Amended 16 December 2026 (O1, O8): scene class, scene caption, required poster |
 | User data | account, saved topics, history, optional achievements | None |
 | ExternalProvider and ExternalDataset | provider, external record identifiers, dataset name and version, licence, retrieval details | New |
 | MlModel and MlModelVersion | task, version, kind (baseline or CNN, and so on), training dataset and version, split policy, code commit of exoverse-ml, evaluation results, limitations, model card, artifact location and checksum | New |
@@ -171,7 +185,7 @@ Use a shared Topic model for planets, stars, galaxies, phenomena, theories, miss
 ### 6.1 Scientific data policy
 
 - Store units, uncertainty and provenance. Preserve unknown and null values and avoid false precision.
-- Three separate honesty axes, never merged: the **evidence label** describes a claim, the **value kind** describes a number, the **image class** describes a picture.
+- Three separate honesty axes, never merged: the **evidence label** describes a claim, the **value kind** describes a number, the **visual class** (formerly image class; amended 16 December 2026) describes a picture. "Hypothetical" qualifies a picture's class and never replaces it.
 - Value kinds: measured, derived, estimated, theoretical, and **model-predicted** for predicted measurement values.
 - Classification predictions, segmentation masks and anomaly events are not measurements; they use the ML result structures above with model version, dataset version, prediction, score and provenance.
 - Preserve different measurements from different publications rather than overwriting them.
@@ -233,7 +247,7 @@ v1 endpoints are kept. Additions are listed here; exact schemas, pagination, err
 
 **Release 1: the public atlas (milestones M0 to M8).** A polished home page, Explore and search, the reusable topic detail template, curated topics (30 or more, through the content track), source and evidence metadata, measurements with provenance, related-topic exploration, a controlled NASA import (exoplanet measurements and images, reviewed before publication), one 3D planet experience, one black-hole visualization, guest browsing, and a deployed application with automated CI. v1 also listed optional accounts in the MVP; they moved to Release 2 (M9) so the launch is not delayed. This is a sequencing change, not a scope removal.
 
-**Release 2 (milestones M9 to M17).** Accounts and My Universe, further data providers, the AI Astronomy Research Assistant (stages A to C) and the three ML Labs.
+**Release 2 (milestones M9 to M18).** Accounts and My Universe, further data providers, the AI Astronomy Research Assistant (stages A to C), the three ML Labs and the wormhole illustrative prototype (M18, approved 20 December 2026).
 
 A full Asterion generation-ship simulator, an operational wormhole simulation, a full multiverse simulator, a Kafka pipeline or a Kubernetes cluster are not release blockers. They remain later concept experiences, clearly labelled as speculative.
 
@@ -266,7 +280,10 @@ v1's nine phases map onto the single milestone list below. Sizes are rough guess
 | M15 Mars Terrain Lab | Segmentation overlays and evaluation | R2 | new |
 | M16 Mission Control | Telemetry anomaly experience | R2 | new |
 | M17 Assistant stage C | Research Paper Explorer and global assistant page | R2 | new |
+| M18 Wormhole illustrative prototype | A clearly labelled illustrative wormhole experience on the M6 experience shell (FR-07) | R2 | new |
 | Expansion | Spacecraft Vault, Asterion concept, propulsion lab, What If and multiverse visualizations | Later | 8 |
+
+**M18 (20 December 2026, decision C22):** the wormhole illustrative prototype (FR-07), a clearly labelled illustrative experience on the M6 experience shell. It belongs to Release 2, after the M8 launch (19 December 2026). No M9 to M17 milestone covers a 3D experience, so the owner approved a new milestone for it on 20 December 2026 (Technical Blueprint v0.4 section 7.1, Q18, D28). Its experience type is not approved: only `PLANET_VIEWER` is approved.
 
 **ML learning track (parallel, not a milestone).** Exoplanet Finder learning and experiments in exoverse-ml start once the Java foundation is underway (when the first M3 backend endpoint passes its tests) and run alongside the main work, time-boxed so they never delay a Release 1 milestone. Public product integration happens at M12 and M14. Mars and anomaly experiments start shortly before M15 and M16.
 
@@ -291,6 +308,8 @@ v1's nine phases map onto the single milestone list below. Sizes are rough guess
 | C18 | MODEL_PREDICTED covers predicted measurement values; classifications, masks and anomaly events use dedicated ML result structures |
 | C19 | The assistant supports Beginner, Intermediate and Advanced explanation levels |
 | C20 | ML scope is exactly three Labs (Exoplanet Finder, Mars Rover Terrain Segmentation, Spacecraft Anomaly Detection) and the assistant is a separate AI and RAG feature. No other ML project is in scope unless you propose it |
+| C21 | (Decided 12, 14 and 15 December 2026; recorded here 16 December 2026) Visual classification and the companion. **O1 to O3:** four visual classes (observation, scientific visualization, illustrative visualization, artist's impression), ordered by how directly a visual is grounded in observation and data; a composite never claims a more observational class than its least observational part; "Hypothetical" is a qualifier, not a class; a 3D scene has its own scene class and caption. **O7:** the media column `image_class` is renamed `visual_class` by a new M6 Flyway migration; V1 is never edited. **O8:** every experience presented through the portal has exactly one poster, with its scene's class. **VIS-C5:** the astronaut is a recurring travel companion, allowed inside the observatory as a restrained companion that never obstructs scientific content. **VIS-C9:** a companion outside the scientific visualization leaves its class unchanged; drawn inside the canvas, the composite rule applies. Definitions: Visual Guide v2.0 sections 14.3 and 1.1. Decision log: `Exoverse — Visual and Interaction Specification.md` v0.3, section 2 (not yet committed). No requirement ID, release or milestone changed. **Also recorded (19 December 2026, as VIS-C4 requires, with their original dates):** Q-H (decided 12 December 2026): dashed outlines are reserved for computed or model-predicted results, and an artist's impression is shown by ○ and its written label, never with a dashed outline. Q-M (decided 14 December 2026): Q-H covers visual-class marks and their classification treatment only; the AI-generated chip keeps its dashed outline and the Speculative label its dashed-circle icon; visual class, model-prediction status and evidence label stay separate. Definitions: Visual Guide v2.0 sections 14.3, 14.5, 14.6 and 16 |
+| C22 | (19 December 2026, owner decision B-J4, option A; Technical Blueprint v0.4 D28) The wormhole illustrative prototype allowed by FR-07 is Release 2 scope, not Release 1. No M9 to M17 milestone covers a 3D experience, so on 20 December 2026 the owner approved a new Release 2 milestone for it, M18 Wormhole illustrative prototype (Blueprint Q18, answered). Its experience type is not approved. It illustrates a theoretical object; no wormhole has been observed. Release 1 is unchanged |
 
 **Open questions.**
 

@@ -16,7 +16,7 @@ Blueprint v0.4 extends v0.3 with the agreed machine-learning and AI scope: three
 | Services | One Spring Boot deployable | Adds an internal Python FastAPI service from assistant stage B; the ML training code is a separate exoverse-ml repository |
 | AI | Spring only, SQL retrieval, LLM called from Spring | Stage A as before; stage B Python service with embeddings, in-process index, RAG and citation verification; stage C paper explorer and global page |
 | Spending | Budget cap "to decide at M11" | ₹500 monthly planning ceiling with limits and a hard control, enforced before every paid call |
-| Milestones | M0 to M11 | M0 to M8 unchanged; Release 2 becomes M9 to M17; parallel ML learning track |
+| Milestones | M0 to M11 | M0 to M8 unchanged; Release 2 becomes M9 to M18 (M18 added 20 December 2026, D28); parallel ML learning track |
 | Security | Web and provider risks | Adds internal-service authentication, prompt injection, model-file safety and spend abuse |
 
 **Status of every v0.3 section**
@@ -25,17 +25,17 @@ Blueprint v0.4 extends v0.3 with the agreed machine-learning and AI scope: three
 | --- | --- | --- |
 | 1 Review of SRS and Visual Guide | Superseded by SRS v2 and Visual Guide v2 | Section 8 (gaps) |
 | 2 Gaps G1 to G11 | Kept; new gaps G12 to G17 added | Section 8 |
-| 3 Final MVP scope | Unchanged: Release 1 is M0 to M8 | n/a |
+| 3 Final MVP scope | Unchanged: Release 1 is M0 to M8. The wormhole illustrative prototype stays in Release 2, where this section's table places it (D28, 19 December 2026); its milestone is M18 (20 December 2026) | Section 7.1 |
 | 4 System architecture | Amended | Section 2 |
 | 5 Backend modules | Amended: ml, research, ai changes | Section 3 |
 | 6 MySQL design | Amended: new tables and enums | Section 3 |
 | 7 REST API | Amended: new endpoints | Section 6 |
 | 8 Frontend | Amended: Labs and assistant UI | Section 6 |
-| 9 GitHub | Amended: exoverse-ml, milestones M9 to M17 | Section 6 |
+| 9 GitHub | Amended: exoverse-ml, milestones M9 to M18 | Section 6 |
 | 10 CI/CD, Docker, AWS | Amended | Section 6 |
-| 11 Milestones | M0 to M8 unchanged; Release 2 replaced | Section 7 |
+| 11 Milestones | M0 to M8 unchanged; Release 2 replaced. Its "Future enhancements" list no longer covers the wormhole illustrative prototype, which is Release 2 scope (D28, 19 December 2026) and milestone M18 (20 December 2026) | Section 7 |
 | 12 Learning roadmap | Extended | Section 7 |
-| 13 Master roadmap | Phases 1 to 11 unchanged; phases for M9 to M17 added | Section 7 |
+| 13 Master roadmap | Phases 1 to 11 unchanged; phases for M9 to M18 added | Section 7 |
 | 14 Decisions | Extended: C8 to C20, D17 to D26, Q12 to Q16 | Section 8 |
 | 15 Multi-source architecture | Unchanged; exoverse-ml is an internal provider | Section 4 |
 | 16 Provider matrix | Amended: NASA ADS added, to verify | Section 8 |
@@ -48,7 +48,7 @@ Blueprint v0.4 extends v0.3 with the agreed machine-learning and AI scope: three
 
 ## 2. Scope and architecture
 
-**Scope.** Release 1 is the atlas (M0 to M8, unchanged from v0.3). Release 2 (M9 to M17) adds accounts, extra providers, the assistant in three stages and exactly three ML Labs: Exoplanet Finder, Mars Rover Terrain Segmentation and Spacecraft Anomaly Detection. The assistant is a separate AI and RAG feature. No other ML project is in the architecture or the roadmap unless you propose it.
+**Scope.** Release 1 is the atlas (M0 to M8, unchanged from v0.3). Release 2 (M9 to M18) adds accounts, extra providers, the assistant in three stages and exactly three ML Labs: Exoplanet Finder, Mars Rover Terrain Segmentation and Spacecraft Anomaly Detection. It also holds the wormhole illustrative prototype (M18, approved 20 December 2026), which is not an ML project. The assistant is a separate AI and RAG feature. No other ML project is in the architecture or the roadmap unless you propose it.
 
 ![system architecture v0.4 · runtime and data path](media/Exoverse---Technical-Blueprint-v04-image1.png)
 
@@ -364,6 +364,8 @@ The roadmap matches SRS v2 section 12. M0 to M8 are unchanged from v0.3 and stil
 
 > *This figure is stored as `docs/media/Exoverse---Technical-Blueprint-v04-image2.png`.*
 
+> *Note (20 December 2026): the figure predates milestone M18 and does not show it. M18 needs M6 and M8 (section 7.1). The image is not edited.*
+
 milestone dependencies v0.4
 
 ### 7.1 Release 2 milestones
@@ -379,8 +381,11 @@ milestone dependencies v0.4
 | M15 Mars Terrain Lab | Segmentation overlays, per-class results, comparison slider | M12 | Test set untouched until the final evaluation; per-class IoU published |
 | M16 Mission Control | Telemetry chart, threshold, flagged and labelled events, baseline comparison | M12 | Event-level results published against the z-score baseline |
 | M17 Assistant stage C | Research Paper Explorer, summaries, global Ask page | M10, M13 | Paper pages show peer-review status; summaries pass citation verification |
+| M18 Wormhole illustrative prototype | A clearly labelled illustrative wormhole experience (SRS FR-07), built on the M6 experience shell | M6; M8 (Release 2). Also an owner-approved experience type, which is **not approved**: only `PLANET_VIEWER` is approved | It states plainly that it illustrates a theoretical object and that no wormhole has been observed; it never presents a physically operational wormhole (SRS section 2.2); the M6 fallback, accessibility and performance rules apply (SRS FR-13); its evidence label and visual class are set by review, never assumed |
 
-M12, M14, M15 and M16 do not depend on the assistant, and M11 does not depend on any Lab, so the two tracks can be reordered if one proves harder than expected.
+M12, M14, M15 and M16 do not depend on the assistant, and M11 does not depend on any Lab, so the two tracks can be reordered if one proves harder than expected. M18 depends on neither track.
+
+**M18 (approved 20 December 2026; D28, Q18).** The owner placed the wormhole illustrative prototype that SRS FR-07 allows in Release 2 on 19 December 2026 (decision B-J4, option A), where v0.3 section 3 already lists it. None of M9 to M17 covers a 3D experience, so on 20 December 2026 the owner approved a new milestone, M18, for it. Its exit check is the one written on 19 December 2026 for the prototype's card, unchanged. The milestone approval does not approve an experience type (only `PLANET_VIEWER` is approved; a new type needs its own owner decision), any topic content, an evidence label, a visual class, a schedule or any implementation. Nothing in Release 1 changes.
 
 ### 7.2 ML learning track (offline, in parallel)
 
@@ -445,6 +450,8 @@ Confirmed by you in the Scope Alignment review (C8 to C20 match SRS v2). Bluepri
 | D24 | Corpus is own content, scientific metadata and abstracts; no full paper text until licensing is checked | 5.5 |
 | D25 | Evaluation targets set after the first measured baseline | 5.10 |
 | D26 | ML scope is exactly three Labs plus the assistant | 2, 7.4 |
+| D27 | (Decided 12 December 2026, O1, O3, O7, O8; recorded 16 December 2026; matches SRS C21) Classification data model.<br>**Vocabulary:** four visual classes, `OBSERVATION`, `SCIENTIFIC_VISUALIZATION`, `ILLUSTRATIVE_VISUALIZATION` and `ARTIST_IMPRESSION`.<br>**Experience:** `experience.scene_class` and `scene_caption`, required once published.<br>**Poster:** exactly one `POSTER` link per portal experience, with the scene's class.<br>**Rename:** `media_asset.image_class` is renamed `visual_class` by a new M6 Flyway migration. V1 is never edited. The V1-asserting tests change in the same commit.<br>**Before any migration:** the final schema and migration plan are reviewed and every target database is audited.<br>**Supersedes:** v0.3's `image_kind` field and its "simulation" / "hypothetical simulation" image type (v0.3 sections 2 gap G3, 6 and 19). "Hypothetical" is a qualifier, not a class.<br>**Unchanged:** no milestone boundary.<br>The companion rules (VIS-C5, VIS-C9) are visual only and add no schema.<br>**Also recorded (19 December 2026, as VIS-C4 requires, with their original dates):** Q-H (decided 12 December 2026): dashed outlines are reserved for computed or model-predicted results, and an artist's impression is shown by ○ and its written label, never with a dashed outline. Q-M (decided 14 December 2026): Q-H covers visual-class marks and their classification treatment only; the AI-generated chip keeps its dashed outline and the Speculative label its dashed-circle icon; visual class, model-prediction status and evidence label stay separate. Visual Guide v2.0 sections 14.3, 14.5, 14.6 and 16. | Visual Guide v2.0 14.3, 1.1 |
+| D28 | (19 December 2026, owner decision B-J4, option A; matches SRS C22) The wormhole illustrative prototype allowed by SRS FR-07 is Release 2 scope, not Release 1. This follows v0.3 section 3, which already lists it under Release 2; v0.3 section 11's "Future enhancements" entry no longer covers it. No M9 to M17 milestone covers a 3D experience, so on 20 December 2026 the owner approved a new Release 2 milestone for it, M18 Wormhole illustrative prototype (Q18 answered). Its experience type is not approved. It illustrates a theoretical object: no wormhole has been observed. Release 1 scope is unchanged | 1, 7.1 |
 
 ### 8.4 Open questions
 
@@ -456,6 +463,7 @@ Confirmed by you in the Scope Alignment review (C8 to C20 match SRS v2). Bluepri
 | Q15 | How many items per Lab are curated for display | M12, M15, M16 |
 | Q16 | Where private artifacts live: private S3 prefix (recommended) or another store | M12 |
 | Q17 | Curated-fact content model and API for the visitor-first topic page (see `UI_UX_REFERENCE.md`, "Visitor-First Topic Pages"): structured facts per topic (fact type, visitor-friendly sentence, comparison reference, assumptions), link to the backing measurement, source-of-truth rule against drift, reviewed Earth, Neptune and Jupiter reference constants, image class on `MediaDto`, hand-written and reviewed versus controlled-template authoring, and the rules for deriving the visitor certainty indicator from the existing `value_kind` and `evidence_label`. The indicator is derived, not stored; no new independent confidence field or classification is approved. Proposal only; no schema, DTO, endpoint or milestone change | Blocks topic-page frontend implementation until the content model and API requirements are decided; does not block unrelated M0 to M8 work. Advanced comparisons align with M6 and M7 |
+| Q18 | Only the milestone is open, not the release: Release 2 is decided (D28, owner decision B-J4, option A) and this question does not reopen it. Which Release 2 milestone carries the wormhole illustrative prototype: a card added to an existing milestone, or a new Release 2 milestone, which would change the M9 to M17 range used in SRS section 12 and in `CLAUDE.md`. Re-checked 19 December 2026: no M9 to M17 milestone delivers an experience or 3D work, so a new milestone (M18) was proposed. **Answered 20 December 2026:** the owner approved a new Release 2 milestone, M18 Wormhole illustrative prototype (section 7.1); Release 2 is now M9 to M18. Its experience type is not approved and needs a separate owner decision | Answered |
 
 Q7 to Q11 from SRS v2 remain as listed there. Nothing blocks writing code for M0 to M8, except that Q17 must be decided before topic-page frontend implementation.
 
@@ -469,7 +477,7 @@ Checked against SRS v2 and the Visual Guide v2 plan:
 
 | Check | Result |
 | --- | --- |
-| Milestones M0 to M17 and their order match SRS v2 section 12 | Matches |
+| Milestones M0 to M18 and their order match SRS v2 section 12 (M18 added to both on 20 December 2026) | Matches |
 | Five evidence labels and the separate research status match SRS FR-04 and FR-32 | Matches |
 | MODEL_PREDICTED limited to predicted values; other ML results use dedicated structures (SRS section 6) | Matches |
 | ML scope is exactly three Labs plus the assistant; no other ML project appears anywhere | Matches |
@@ -477,5 +485,6 @@ Checked against SRS v2 and the Visual Guide v2 plan:
 | Decisions C8 to C20 are each implemented by a section above | Matches |
 | Visual Guide v2 must show the "Model prediction" label and the five evidence labels with research status chips | To check when the guide is written |
 | Homepage direction is unchanged; hero decision V1 is settled (custom 3D render, layered images, Homepage Breakdown v0.2); ember accent (V5) remains open | Open, not blocked |
+| Wormhole illustrative prototype is Release 2 in SRS (FR-07 note, section 12, C22), here (D28, section 7.1, section 1) and in v0.3 section 3; no Release 1 milestone includes it | Matches (19 December 2026). Its milestone is M18 in both (20 December 2026) |
 
 This document is delta-style: it restates what changed and gives a status for every v0.3 section in section 1. A consolidated full v0.4 copy can be produced after you have reviewed this one.

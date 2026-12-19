@@ -14,9 +14,25 @@ v1 was written for the project's earlier name, RabbitHole. v2 keeps every approv
 | Labs | New visual requirements for the three Labs: Exoplanet Finder, Mars Terrain Lab, Mission Control (section 12) |
 | AI assistant | New visual requirements for the topic-page panel, the global Ask page, citations and limit states (section 13) |
 | Checklist | Section 11 kept; section 15 adds the new checks |
-| Open items | Homepage decision V1 and V4 are decided; V2, V3 and V5 remain open. Section 16 lists what is still open, including questions for the new areas |
+| Open items | Homepage decisions V1 and V4 are decided, and V2 was decided on 12 December 2026 (VIS-D18); V3 and V5 remain open. Section 16 lists what is still open, including questions for the new areas |
 
 The approved homepage direction is not reopened. Labs and the assistant inherit its tokens, type and restraint instead of introducing a new style.
+
+**Amendment, 16 December 2026 (records earlier owner decisions).** This guide now records four groups of owner decisions taken on 12, 14 and 15 December 2026. Their decision log is section 2 of `Exoverse — Visual and Interaction Specification.md` v0.3, which is **not yet committed** and whose review before commit is still pending. Only the decisions below are recorded here. Nothing else in that specification is approved by this amendment, including anything it marks [Proposed], [Provisional] or [Open].
+- **Section 14.3, the four visual classes** (O1, O2, O3; 12 December 2026): a fourth class, ◎ Illustrative visualization, with the order of the classes, the composite rule and the "Hypothetical" qualifier.
+- **Section 14.3, the `visual_class` rename** (O7; 12 December 2026): the section is retitled "Visual class".
+- **Section 14.3, the required poster** (O8, with O1; 12 December 2026).
+- **Section 1.1, the astronaut companion rules** (VIS-C5, 14 December 2026; VIS-C9, 15 December 2026).
+- **Sections 9 and 14.7:** wording aligned with section 14.3.
+
+Section 14.3 and section 1.1 are the single definitions. The SRS (FR-08, C21), Technical Blueprint v0.4 (D27) and the Homepage Breakdown (section 3) refer to them.
+
+**Amendment, 19 December 2026 (records earlier owner decisions; no new decision).** This guide still showed three decisions as open or contradicted them. They are recorded here with their original dates:
+- **V2, closed by VIS-D18 (12 December 2026):** scrolling is native, with no smooth-scrolling library (sections 10 and 16, and the table above).
+- **VG-Q10 / Q-H (12 December 2026):** dashed outlines are reserved for computed or model-predicted results. A visual-class mark and its classification treatment never use one, so an artist's impression is shown by ○ and its written label only (sections 14.3, 14.5 and 16).
+- **VG-Q11 / Q-M (14 December 2026):** the restriction covers visual-class marks only. The Model prediction chip, the AI-generated chip and the Speculative label's dashed-circle icon keep their dashed styling, and visual class, model-prediction status and evidence label stay separate (sections 14.1, 14.3, 14.5, 14.6 and 16).
+
+The wording follows the owner's decision log, sections 2.1 and 2.4 of `Exoverse — Visual and Interaction Specification.md` v0.3. That document is not restored: by the owner's decision of 19 December 2026 it waits until its companion amendments (the performance document, the TRAPPIST-1e Visitor Plan and `UI_UX_REFERENCE.md`) are reconciled, and its review status stays pending. Nothing else in it is recorded here.
 
 ## 1. Core visual concept
 
@@ -25,6 +41,34 @@ The defining visual is a lone astronaut in a vast, dark cosmic scene. The astron
 Design keywords: cinematic, mysterious, premium, minimal, atmospheric, exploratory, visual-first, calm, futuristic, scientifically curious.
 
 The astronaut should feel integrated into the scene, not pasted onto a generic gradient. Use a large cinematic composition with deep negative space for readable headline and navigation.
+
+### 1.1 The astronaut companion (added 16 December 2026; owner decisions VIS-C5 and VIS-C9)
+
+The decisions are recorded as the owner stated them. Words in square brackets explain an ID from the specification's decision log. They add no rule.
+
+**VIS-C5 (Q-O, decided 14 December 2026).** The astronaut is a recurring travel companion, and it is allowed inside the observatory as a restrained companion.
+- **Where it appears:** the homepage, Explore, topic pages, portal transitions, the black-hole, wormhole, multiverse and branching-timeline experiences, the observatory entrance and selected observatory moments, and the transitions between experiences.
+- **Inside the observatory:** it may stand beside the visitor's field of view, appear near the edge of the scene, look toward the object, appear during important transitions or briefly accompany a discovery. When the visitor interacts with a scientific visualization, it moves aside, becomes less prominent or disappears for a while.
+- **It never obstructs** scientific objects, measurements, labels, annotations, navigation or controls. The scientific object is always the primary focus. It is a companion, not permanent decoration.
+- **Character:** the identity of the concept's six-pose guide sheet is kept (suit, proportions, materials, lighting and style). Poses and orientations vary; one image is not pasted repeatedly.
+- **Presentation:** chosen per experience, from pre-rendered assets, skeletal animation or reusable 3D animation. A continuously animated 3D astronaut is not required.
+
+**Conditions recorded with VIS-C5** (rules already decided; the decision adds nothing to them):
+1. Outside L3 [the observatory], only pre-rendered images: no 3D asset loads before Enter (VIS-C2 [no 3D asset is loaded before the visitor explicitly enters the experience]), and the homepage has no WebGL (V4, Homepage Breakdown).
+2. Inside L3, any companion asset loads after Enter and counts toward honest progress (P9 [loading progress reflects real asset bytes and is never invented]).
+3. The companion counts toward the two animated layers (VIS-D12 [at most two independently animated layers at any moment]). Reduced motion and Pause motion hold a still pose.
+4. Under R-2 [the composite rule, section 14.3], an image or scene that contains the companion is at most ○ ARTIST'S IMPRESSION. Whether a separately labelled companion layer outside the scene canvas leaves the scene class unchanged was open (Q-T); VIS-C9 below decides it.
+5. The portal poster never contains the companion, because the poster carries the scene's class (O8, R-3 [the poster rule, section 14.3]).
+6. Decorative instances are hidden from screen readers; the companion's ○ tag is shown while it is visible.
+7. Masters and renders stay out of Git (VIS-D19 [no large textures, models or audio in Git]).
+8. Nothing is scheduled by this decision. Which appearances are built, and in which milestone, is Q-U [open]. Homepage Breakdown section 3, option C (a live 3D hero astronaut), stays deferred for the hero.
+
+**VIS-C9 (Q-T, decided 15 December 2026).** A companion outside the scientific visualization does not change the visualization's scientific classification. The companion may appear inside or outside the observatory's 3D canvas. It carries its own ○ Artist's impression label where it applies, never obstructs scientific objects or information, and moves aside, becomes less prominent or disappears during scientific interaction.
+
+**Conditions recorded with VIS-C9:**
+1. Drawn inside the canvas, the companion is part of the scene, and R-2 (O3) applies: the scene is then at most ○ ARTIST'S IMPRESSION.
+2. The poster never contains the companion (VIS-C5 condition 5; O8, R-3).
+3. VIS-C5 conditions (1) to (8) still apply.
 
 ## 2. Art direction
 
@@ -123,7 +167,7 @@ These are starting tokens, not fixed branding. Verify contrast in implementation
 - Meet WCAG-informed contrast and keyboard navigation basics.
 - Provide alt text and captions for meaningful imagery; mark decorative visuals appropriately.
 - Do not encode evidence status using color alone; pair color with text and an icon label.
-- Label images as actual observation, scientific visualization, artist impression or hypothetical simulation.
+- Label images as actual observation, scientific visualization, illustrative visualization or artist impression. "Hypothetical" is added as a qualifier where it applies, not as a class of its own (amended 16 December 2026, section 14.3).
 - Show source attribution and uncertainty for scientific values.
 - Do not describe a habitable-zone planet as confirmed habitable or imply extraterrestrial life has been detected.
 - (Added) Every chart has a text summary and a data table alternative; segmentation classes are distinguished by label and pattern as well as color.
@@ -136,7 +180,7 @@ These are starting tokens, not fixed branding. Verify contrast in implementation
 - Too many cards, categories, metrics or paragraphs on the home page.
 - Bright neon gradients everywhere, excessive glow, random particles or unreadable thin text.
 - Generic AI space wallpaper used as if it were a real astronomical image.
-- Autoplay audio, aggressive scroll hijacking or motion that blocks reading.
+- Autoplay audio, aggressive scroll hijacking or motion that blocks reading. (Amended 19 December 2026, recording VIS-D18 of 12 December 2026.) This includes any global smooth-scrolling library: scrolling stays native.
 - Overloaded 3D scenes on initial page load.
 - Presenting speculative wormholes, warp drives or parallel universes as established science.
 - (Added) Labs that look like a data-science notebook or analytics dashboard, with dense metric grids and leaderboards.
@@ -277,13 +321,60 @@ Shown on topics, claims, experiences and assistant sources. Always text plus a d
 
 Each label has a one-sentence tooltip and an equivalent "What does this mean?" link to the scientific standards page, so the meaning is available on touch devices.
 
+*(Clarified 14 December 2026, VG-Q11; recorded 19 December 2026.)* The Speculative label's dashed circle is an icon shape, always shown with the word "Speculative". It is not a dashed-outline treatment, and it says nothing about a visual class or a model prediction.
+
 ### 14.2 Research status chip (is it being actively studied?)
 
 "Under investigation" is a separate, optional chip with a magnifier icon and neutral styling. It sits beside the evidence label, never replaces it and never changes its color. A topic can be Established and Under investigation at once.
 
-### 14.3 Image class (what kind of picture is this?)
+### 14.3 Visual class (what kind of picture is this?)
 
-Carried over from the Homepage Breakdown and unchanged: Observed image (●), Scientific visualization (◐) and Artist's impression (○), shown in the image caption and as a small corner mark on cards. A hypothetical simulation uses the visualization mark with the word "Hypothetical". These marks describe pictures only.
+*(Amended 16 December 2026, recording owner decisions O1, O2, O3, O7 and O8 of 12 December 2026. Formerly "Image class", carried over from the Homepage Breakdown. This section is the single definition; other documents refer to it.)*
+
+There are four classes. Each is shown in the image caption and as a small corner mark on cards. The symbol is always accompanied by its written label and is never the only signal (O2). The ◎ glyph is checked in the chosen fonts and at mobile sizes (O2).
+
+| Order | Class | Stored value | Mark | Meaning |
+| --- | --- | --- | --- | --- |
+| 1 | Observed image | `OBSERVATION` | ● OBSERVED | Light or signal actually recorded by an instrument |
+| 2 | Scientific visualization | `SCIENTIFIC_VISUALIZATION` | ◐ VISUALIZATION | Genuinely derived from stated scientific data, models and parameters |
+| 3 | Illustrative visualization | `ILLUSTRATIVE_VISUALIZATION` | ◎ ILLUSTRATIVE | An explanatory or illustrative rendering that makes no claim about the actual surface or appearance |
+| 4 | Artist's impression | `ARTIST_IMPRESSION` | ○ ARTIST'S IMPRESSION | An artistic depiction of an inferred or imagined appearance |
+
+**Rules:**
+- **Order (O3):** the order describes how directly a visual is grounded in observation and scientific data, **not its visual quality**.
+- **Composites (O3, R-2):** a composite cannot claim a class more observational than its least observational visual component, whether that component is a file or a procedural element. It may be classed less observational, never more.
+- **"Hypothetical" (O3, R-4):** a separate qualifier, shown beside the class mark and label. It never replaces them and is not a fifth class: a hypothetical scene still has one of the four classes. How the qualifier is stored is part of the migration plan.
+- **Scene class (O1, R-1):** a procedurally generated or composed 3D scene has its own scene class and scene caption (the disclaimer text) on the experience, separate from the class of any media file it uses. A published experience has a scene class and a scene caption.
+- **Poster (O8, R-3; O1 condition 2):** every experience presented through the portal interaction has **exactly one** valid poster. The poster is an image rendered from the scene, and its visual class equals the scene class. It has alt text, a credit and a licence.
+  - The portal interaction is a still poster with an Enter control that opens the 3D scene (as in Homepage Breakdown section 5.5).
+  - The specification's decision K4, which makes every M6 3D experience a portal, is not recorded by this amendment.
+- **Validation (O1 condition 3, R-6):**
+  - The seed validator enforces the classification consistency rules.
+  - Whether procedural or composed components respect the composite rule is a human review, recorded with the bundle's approval, because no validator can inspect them. The validator never reports that rule as checked for procedural components.
+- **Storage and the rename (O7, O1):**
+  - **Today (V1):** the class is stored only on `IMAGE` rows, in `media_asset.image_class`, with three values and no illustrative value. `experience` has no class column, and `experience_media.role` has no poster value.
+  - **The approved model:**
+    - `media_asset.image_class` is renamed `visual_class` and gains `ILLUSTRATIVE_VISUALIZATION`;
+    - the scene class and caption are stored as `experience.scene_class` and `experience.scene_caption`;
+    - the poster is an `experience_media` link with role `POSTER` to an `IMAGE` row.
+  - **The rename is made by a new M6 Flyway migration. The V1 migration is never edited.**
+    - Tests that assert the V1 schema (`MigrationSchemaTest`, `ReferenceDataConstraintsTest`) change in the same commit as that migration, not before.
+    - Any M5 code that maps `image_class` (card F5.6) is updated in the same change.
+  - **Conditions (O1):**
+    - No migration is implemented until the final schema and migration plan are reviewed.
+    - Every target database is audited before the migration is applied.
+    - Flyway migrations stay separate from editorial data loading.
+    - No existing published record is overwritten, deleted or silently reclassified.
+- **No dashed outline** *(decided 12 December 2026, Q-H / VG-Q10; scope clarified 14 December 2026, VG-Q11; recorded 19 December 2026)*: a visual-class mark, and the classification treatment around it (the tag, its frame and the caption mark), never uses a dashed outline. An artist's impression is shown by ○ and its written label "Artist's impression" only.
+  - The restriction covers visual-class marks. It does not govern every dashed style in the product.
+  - These keep their dashed styling: the Model prediction chip (section 14.5), the AI-generated chip (section 14.6) and the Speculative evidence label's dashed-circle icon (section 14.1).
+- **Three concepts stay separate** *(VG-Q11)*:
+  - the **visual class** says what kind of picture something is (this section);
+  - the **model-prediction status** says a model produced the result (section 14.5);
+  - the **evidence label** says how strong a claim is (section 14.1).
+
+  A model-produced image, such as a segmentation overlay, shows its visual class and the Model prediction chip. Neither replaces or implies the other, and neither changes the evidence label (section 14.7).
+- **Scope:** these marks describe pictures only.
 
 ### 14.4 Value kind (how was this number obtained?)
 
@@ -292,13 +383,15 @@ A small text marker beside each key fact: Measured, Derived, Estimated, Theoreti
 ### 14.5 Model prediction label (a machine produced this)
 
 - Used wherever a result comes from one of the Labs, including predicted values, class labels, segmentation overlays and anomaly flags.
-- Style: a dashed outline chip with a small model glyph and the text "Model prediction", plus the model version (for example, "Model prediction · v1"). Dashed outlines mean "computed, not observed" everywhere on the site.
+- Style: a dashed outline chip with a small model glyph and the text "Model prediction", plus the model version (for example, "Model prediction · v1"). Here the dashed outline marks a computed result. A dashed outline is never a visual-class treatment, so an artist's impression is never drawn with one (decided 12 December 2026, Q-H / VG-Q10; scope clarified 14 December 2026, VG-Q11; recorded 19 December 2026).
 - It sits next to the result, not only in the page header, and it is never removed when a result is embedded elsewhere, such as on a topic page.
 - Never combined with the green "Observed" or "Established" styling.
 
 ### 14.6 AI-generated mark
 
 A small chip reading "AI-generated" with a spark icon, in the same dashed-outline family as the model prediction label, on every assistant answer and paper summary. It is accompanied by "Based on Exoverse sources" where citations exist.
+
+*(Clarified 14 December 2026, VG-Q11; recorded 19 December 2026.)* The chip keeps its dashed outline. Its meaning comes from its text "AI-generated" and its spark icon, never from the outline alone. It stays visibly distinct from the Model prediction chip, which carries a model glyph, the words "Model prediction" and a version. It is not a visual class, a model prediction or an evidence label, and it never replaces any of them.
 
 ### 14.7 How the marks combine
 
@@ -307,9 +400,9 @@ A small chip reading "AI-generated" with a spark icon, in the same dashed-outlin
 | A measured planet radius | Value kind Measured; the topic's evidence label |
 | A planet property estimated by a model | Value kind Model prediction, with the model prediction chip and version |
 | A Finder result for a signal | Model prediction chip with version; data split badge; the catalogue label shown separately as the dataset's own label |
-| A Mars overlay | Model prediction chip; image class mark for the underlying rover photo (Observed image) |
+| A Mars overlay | Model prediction chip; visual class mark for the underlying rover photo (Observed image) |
 | An assistant answer | AI-generated chip; each cited source with its own evidence label and date |
-| A speculative concept scene | Speculative label; Artist's impression or Hypothetical visualization mark |
+| A speculative concept scene | Speculative label; Artist's impression or Illustrative visualization mark, with the "Hypothetical" qualifier where it applies (amended 16 December 2026) |
 
 ## 15. Additional acceptance checks (added in v2)
 
@@ -330,12 +423,15 @@ A small chip reading "AI-generated" with a spark icon, in the same dashed-outlin
 | ID | Item | Status |
 | --- | --- | --- |
 | V1 | Hero astronaut pose and source | Decided 24 November 2026: behind or three-quarter, custom 3D render, layered images (Homepage Breakdown v0.2) |
-| V2, V3 | Other homepage decisions as listed in the Homepage Breakdown | Open |
+| V2 | Smooth wheel scrolling library or native scrolling | Decided 12 December 2026 (VIS-D18): native scrolling, no smooth-scrolling library (recorded 19 December 2026) |
+| V3 | Display type, as listed in the Homepage Breakdown | Open |
 | V4 | Pull-back built from pre-rendered layers or live 3D | Decided 25 November 2026: pre-rendered AVIF and WebP layers, no WebGL (Homepage Breakdown v0.2) |
 | V5 | Ember accent color | Not approved; nothing here depends on it |
 | VG-Q4 | Chart library for Lab charts (decide at M12; prefer one that supports accessible data tables) | Open |
 | VG-Q5 | Final segmentation class colors and patterns, checked for color-vision differences | Decide at M15 |
 | VG-Q6 | Assistant panel behavior on mid-size tablets (side panel versus sheet) | Decide at M11 |
 | VG-Q7 | Icon shapes for the five evidence labels, confirmed in design review | Decide when the label component is built |
+| VG-Q10 | Dashed outline: the Homepage Breakdown section 3 drew artist's impressions with a dashed outline, while section 14.5 here reserved dashed outlines for computed results (Q-H) | Decided 12 December 2026: dashed outlines are reserved exclusively for computed or model-predicted results, including the Model prediction chip. Artist's impressions use ○ and the written label, never a dashed outline (sections 14.3, 14.5; Breakdown section 3). Scope clarified 14 December 2026 (VG-Q11): the restriction applies to visual-class marks and their classification treatment. Recorded 19 December 2026 |
+| VG-Q11 | Two existing dashed treatments not covered by VG-Q10's wording: the AI-generated chip (section 14.6) and the Speculative evidence label's "Dashed circle" icon (section 14.1) (Q-M) | Decided 14 December 2026: (1) the AI-generated chip keeps its dashed outline, stays distinct from the Model prediction chip, and makes its meaning clear through its wording and icon; (2) the Speculative dashed circle is kept, as an icon shape rather than a dashed-outline treatment; (3) VG-Q10 applies to visual-class marks and their surrounding classification treatment, not to every dashed style; (4) visual class, model-prediction status and evidence label stay separate. See sections 14.1, 14.3, 14.5 and 14.6. Recorded 19 December 2026 |
 
 No visual work for Release 2 is needed before M8; these questions are recorded so they are not forgotten.

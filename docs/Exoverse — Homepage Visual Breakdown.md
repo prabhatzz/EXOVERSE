@@ -5,6 +5,12 @@ The homepage should feel like walking into an observatory's private archive: cin
 
 **v0.2 update (24 November 2026).** Hero decision V1 is settled: the hero is a custom 3D composition, rendered offline from properly licensed assets and delivered as optimized layered images, with an optional short loop later. The astronaut is seen from behind or in three-quarter view, looking toward a dramatic planet horizon. Headline, navigation, buttons and annotations stay live frontend elements, never part of the artwork. The six-section structure, type system, palette and all other decisions are unchanged. What changed: a new "Hero artwork" passage in section 3, the hero layers and placement in 5.1 (and the wireframe), the hero rows in section 7, one performance rule in section 9, and V1 plus the open questions in section 10. Revised after review the same day: the palette is now the same token set as the Visual Guide (ember removed), Featured Worlds and the pull-back no longer centre on one planet, and the navigation shows only features that exist (section 4).
 
+**Amendment, 19 December 2026 (records earlier owner decisions; no new decision).** Two decisions taken before the 16 December amendment of section 3 are recorded here with their original dates:
+- **V2, closed by VIS-D18 (12 December 2026):** native browser scrolling only; no Lenis or other global smooth-scrolling library (sections 6 and 10).
+- **Q-H / VG-Q10 (12 December 2026), scope clarified by Q-M / VG-Q11 (14 December 2026):** an artist's impression is shown by ○ and its written label, never with a dashed outline. The restriction covers visual-class marks only; dashed styling elsewhere (the Model prediction and AI-generated chips) is unchanged (section 3).
+
+Definitions: Visual Requirements & Design Guide v2.0, sections 14.3, 14.5 and 16. Section 10 also notes that the M4 homepage skeleton is now built. Nothing else changed.
+
 ## 1. Design intent
 
 All four screenshots are used (you mentioned two; four came through). Each contributes one idea and leaves the rest.
@@ -67,17 +73,32 @@ The palette is almost entirely navy and black, with one ice-blue accent doing mo
 
 ## 3. Imagery system
 
-Every image on the site belongs to exactly one of three classes and carries a tag that says so. The tag is shape plus words, never colour alone.
+Every image on the site belongs to exactly one of **four** visual classes and carries a tag that says so. The tag is shape plus words, never colour alone, and the symbol never appears without its written label.
+
+*(Amended 16 December 2026, recording owner decisions O1 to O3, O7 and O8 of 12 December 2026.)* The single definition of the classes is now Visual Guide v2.0 section 14.3. It governs wherever this section differs, and it covers:
+- the order of the classes;
+- the composite rule;
+- the "Hypothetical" qualifier;
+- scene classes;
+- the required poster;
+- the stored name, `visual_class`.
+
+This section keeps the design-facing summary and the typical sources. Not changed by this amendment:
+- the dashed outline on artist's impressions in the table below (since corrected by the amendment of 19 December 2026, Q-H / VG-Q10);
+- the rule on planets with no real image;
+- Featured Worlds' three plates "one per image class" (section 5.3), written when there were three classes. Which classes the three plates show is open; decide it with HB-Q2.
 
 | Class | Tag | What it means | Typical sources |
 | --- | --- | --- | --- |
 | Observed | ● OBSERVED | Light actually recorded by a telescope, spacecraft or astronaut. Colour processing allowed, stated in the caption | NASA photograph, Hubble, JWST, rover and orbiter images |
 | Scientific visualization | ◐ VISUALIZATION | Built from real data: a map, a model, a plotted orbit, an enhanced-colour composite of measurements | NASA Scientific Visualization Studio, our own 3D scenes driven by catalogue values |
-| Artist's impression | ○ ARTIST'S IMPRESSION | Imagined from limited data, or any composite that includes imagined elements. Drawn with a dashed outline | Exoplanet concepts, the hero composition |
+| Illustrative visualization | ◎ ILLUSTRATIVE | An explanatory or illustrative rendering that makes no claim about the actual surface or appearance (added 16 December 2026, O1 to O3) | Diagrams that explain scale or geometry |
+| Artist's impression | ○ ARTIST'S IMPRESSION | Imagined from limited data, or any composite that includes imagined elements. Shown with the ○ symbol and its written label, never with a dashed outline: no visual-class mark or its classification treatment uses one (decided 12 December 2026, Q-H / VG-Q10; scope clarified 14 December 2026, VG-Q11; recorded 19 December 2026) | Exoplanet concepts, the hero composition |
 
 **Rules.**
 
-- A composite takes the class of its least observational part. The hero is therefore an artist's impression, even though the astronaut is a photograph.
+- A composite cannot claim a class more observational than its least observational part (amended 16 December 2026, O3). It may be classed less observational, never more. The hero contains imagined elements, so it can be no more than an artist's impression, even though the astronaut is a photograph.
+- "Hypothetical" is a separate qualifier shown beside the tag. It is not a fifth class and never replaces the class (amended 16 December 2026, O3).
 - The tag is always visible on desktop and touch, bottom-left of the image, in the annotation style. It is never hover-only.
 - Selecting the tag opens a small panel: a one-sentence explanation of the class, the credit, the source link and the licence.
 - The tag, credit and licence come from the reviewer-recorded image kind, credit and licence on each media asset in the blueprint. The frontend never decides the class.
@@ -256,7 +277,7 @@ The astronaut (strong outline) overlaps only the last letters of the headline's 
 
 **Purpose.** Show what only a browser can do, without paying for it on first load.
 
-- **Layout.** Left (columns 1 to 5): the section title with one italic word and two lines of copy. Right (columns 6 to 12): a 16:9 poster frame in a hairline frame, tagged ◐ VISUALIZATION. Beneath, a plain text list of two or three experiences with a mono number and one line each. Names are illustrative until the Experiences page scope from the SRS and the M6 plan is final.
+- **Layout.** Left (columns 1 to 5): the section title with one italic word and two lines of copy. Right (columns 6 to 12): a 16:9 poster frame in a hairline frame, tagged with the poster's class, which always equals its scene's class (amended 16 December 2026, O8; Visual Guide section 14.3). Every experience shown here has exactly one poster. Beneath, a plain text list of two or three experiences with a mono number and one line each. Names are illustrative until the Experiences page scope from the SRS and the M6 plan is final.
 - **Interaction.** The poster is a still. A single "Enter" control loads the 3D scene on request: a dynamically imported React Three Fiber chunk, then drag to rotate. It never autoplays.
 - **Fallbacks.** The poster stays, with a link to the topic page, when WebGL is unavailable, when the browser asks to save data, or on low-power devices.
 - **Honesty.** Orbits and sizes are drawn from catalogue values. When distances or sizes are not to scale, a caption says so in the scene.
@@ -273,7 +294,7 @@ The astronaut (strong outline) overlaps only the last letters of the headline's 
 
 **Purpose.** Close with the site's promise about honesty, then the practical credits.
 
-- **How to read what you see.** Left: a headline. Right: three columns, one per image class, each with its tag symbol and one plain sentence. This reuses the same tag component as every image.
+- **How to read what you see.** Left: a headline. Right: four columns (amended 16 December 2026), one per visual class, each with its tag symbol, its written label and one plain sentence, plus a one-line note on the "Hypothetical" qualifier. This reuses the same tag component as every image.
 - **Sources strip.** Provider names as text only, with no logos: for the MVP, the NASA Exoplanet Archive and the NASA Image and Video Library. The list is generated from the provider table so it cannot drift from what was actually imported.
 - **Footer.** Links to Explore, Experiences, About, Sources and credits, and the GitHub repository. A line stating Exoverse is independent and not endorsed by NASA or any agency.
 - **Closing flourish.** The wordmark "Exoverse" at about 22 vw, cropped by the bottom edge, in abyss on void so it is a texture, not a logo bar.
@@ -290,13 +311,13 @@ Motion carries the cinematic feel, but only the pull-back takes control of scrol
 | Pull-back | Pinned, scrubbed crossfade through four stages | Tied to scroll | Four stacked static panels |
 | Route change | Plate image grows into the topic page's opening image (View Transitions API where supported) | About 500 ms | Instant |
 | Hover and focus | Brightness, underline, leader line | 200 ms | Colour change only, no movement |
-| Smooth scrolling | Eased wheel scrolling on desktop | Continuous | Native scrolling |
+| Scrolling | Native browser scrolling (decided 12 December 2026, VIS-D18; recorded 19 December 2026) | — | Native scrolling |
 
 **Rules.**
 
 - Animate only transform and opacity.
 - The native scrollbar stays visible. Keyboard scrolling, anchor links and browser find keep working.
-- Smooth wheel scrolling uses a small library (Lenis is the usual choice, to be checked when installed) and is off for touch and for reduced motion.
+- Scrolling is the browser's own. No Lenis or other global smooth-scrolling library is used (decision V2, closed 12 December 2026 by VIS-D18). The pull-back's pin and scrub work on top of native scrolling.
 - The pull-back has a "Skip" link before it for keyboard and screen-reader users.
 - Drift and parallax pause when the tab is hidden or the section is off screen.
 
@@ -364,12 +385,12 @@ The four pages share one system and differ only in how much cinema they use. Her
 
 ## 10. Decisions needed and open questions
 
-Nothing here has been built. V1 and V4 are decided. Three decisions remain open (V2, V3 and V5); none blocks M1 or the M4 placeholder hero.
+The M4 functional homepage skeleton with its static placeholder hero is built (merged 15 December 2026, PR #37); nothing else described here is built. V1, V2 and V4 are decided. Two decisions remain open (V3 and V5); neither blocks M1 or the M4 placeholder hero.
 
 | ID | Decision | Recommendation | Blocks |
 | --- | --- | --- | --- |
 | V1 | Hero astronaut source: A photograph cutout, B rendered model, C live 3D | Decided 24 November 2026: custom 3D composition rendered offline from licensed assets (extends B), delivered as layered images; A as fallback | Hero build |
-| V2 | Smooth wheel scrolling library, or native scrolling only | Small library, wheel only, off for touch and reduced motion | Polish milestone |
+| V2 | Smooth wheel scrolling library, or native scrolling only | Decided 12 December 2026 (VIS-D18): native browser scrolling only; no Lenis or other global smooth-scrolling library (recorded 19 December 2026) | — |
 | V3 | Display type: Inter Light, or a more distinctive grotesk | Inter for the MVP, judged in the browser against two alternatives | First typography test |
 | V4 | Pull-back built from pre-rendered layers, or as a live 3D scene | Decided 25 November 2026: pre-rendered AVIF and WebP layers, no WebGL (lighter, ready earlier) | Pull-back build |
 | V5 | Warm ember accent in an otherwise cold palette | Not approved; leave out of the token set and revisit only after the first full-page build | Nothing |
