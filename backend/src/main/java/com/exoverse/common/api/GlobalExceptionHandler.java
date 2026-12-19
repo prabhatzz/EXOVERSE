@@ -1,5 +1,6 @@
 package com.exoverse.common.api;
 
+import com.exoverse.common.exception.InvalidRequestParameterException;
 import com.exoverse.common.exception.ResourceNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -84,6 +85,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setType(ex.getProblemType());
         problem.setTitle(ex.getProblemTitle());
         problem.setProperty("code", ex.getCode());
+        return problem;
+    }
+
+    /** A well-formed parameter that names nothing that exists: the same 400 as a malformed one. */
+    @ExceptionHandler(InvalidRequestParameterException.class)
+    public ProblemDetail handleInvalidRequestParameter(InvalidRequestParameterException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "One or more request parameters failed validation.");
+        problem.setType(VALIDATION_ERROR_TYPE);
+        problem.setTitle("Validation Failed");
+        problem.setProperty("errors", List.of(new FieldValidationError(ex.getField(), ex.getMessage())));
         return problem;
     }
 
