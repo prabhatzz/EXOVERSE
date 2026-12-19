@@ -1,5 +1,7 @@
 package com.exoverse.topics.explore.service;
 
+import com.exoverse.common.domain.EvidenceLabel;
+import com.exoverse.common.exception.InvalidRequestParameterException;
 import com.exoverse.topics.explore.repository.TopicListRepository;
 import com.exoverse.topics.search.api.dto.TopicSearchItemDto;
 import com.exoverse.topics.search.api.dto.TopicSearchPageDto;
@@ -11,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TopicListServiceImpl implements TopicListService {
+
+    /** The validation message for a well-formed collection slug that no collection has. */
+    public static final String UNKNOWN_CATEGORY_MESSAGE = "must be the slug of an existing collection";
 
     private final TopicListRepository topicListRepository;
 
@@ -24,7 +29,7 @@ public class TopicListServiceImpl implements TopicListService {
      */
     @Override
     @Transactional(readOnly = true)
-    public TopicSearchPageDto list(@Nullable String categorySlug, int page, int size) {
+    public TopicSearchPageDto list(@Nullable String categorySlug, @Nullable EvidenceLabel evidence, int page, int size) {
         if (page < 0) {
             throw new IllegalArgumentException("page must be greater than or equal to 0");
         }
@@ -33,9 +38,9 @@ public class TopicListServiceImpl implements TopicListService {
         }
 
         long offset = (long) page * size;
-        List<TopicSearchItemDto> items = topicListRepository.findPublishedPage(categorySlug, size, offset);
+        List<TopicSearchItemDto> items = topicListRepository.findPublishedPage(categorySlug, evidence, size, offset);
         if (items.isEmpty() && categorySlug != null && !topicListRepository.categoryExists(categorySlug)) {
-            throw new CategoryNotFoundException(categorySlug);
+            throw new InvalidRequestParameterException("category", UNKNOWN_CATEGORY_MESSAGE);
         }
 
         long totalItems;
@@ -44,7 +49,7 @@ public class TopicListServiceImpl implements TopicListService {
         } else if (page > 0 && !items.isEmpty() && items.size() < size) {
             totalItems = offset + items.size();
         } else {
-            totalItems = topicListRepository.countPublished(categorySlug);
+            totalItems = topicListRepository.countPublished(categorySlug, evidence);
         }
 
         int totalPages = totalItems == 0 ? 0 : (int) ((totalItems + size - 1) / size);

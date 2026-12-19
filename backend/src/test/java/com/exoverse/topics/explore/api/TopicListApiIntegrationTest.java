@@ -60,8 +60,12 @@ class TopicListApiIntegrationTest {
     }
 
     private void topic(long categoryId, String slug, String name, String status) {
+        topic(categoryId, slug, name, status, "OBSERVED");
+    }
+
+    private void topic(long categoryId, String slug, String name, String status, String evidence) {
         SchemaFixture.on(jdbc).insert("topic", "slug", slug, "name", name, "category_id", categoryId,
-                "evidence_label", "OBSERVED", "publication_status", status);
+                "evidence_label", evidence, "publication_status", status);
     }
 
     private TopicSearchPageDto get(String uri) {
@@ -120,14 +124,23 @@ class TopicListApiIntegrationTest {
         assertThat(page.totalItems()).isZero();
     }
 
+    /** Blueprint v0.3 section 7: category must be a known code, else 400, whether unknown or malformed. */
     @Test
-    void anUnknownCategoryIsA404AndAMalformedOneA400() {
-        client().get().uri("/api/v1/topics?category=it-topic-list-missing").exchange()
-                .expectStatus().isNotFound()
-                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
-                .expectBody()
-                .jsonPath("$.type").isEqualTo("urn:exoverse:error:category-not-found")
-                .jsonPath("$.code").isEqualTo("CATEGORY_NOT_FOUND");
+    void anUnknownCategoryAndAMalformedOneAreBoth400ValidationProblems() {
+        for (String query : new String[] {"category=it-topic-list-missing",
+                "category=it-topic-list-missing&evidence=OBSERVED",
+                "category=it-topic-list-missing&page=3",
+                "category=it-topic-list-missing&evidence=HYPOTHESIS&page=2&size=5"}) {
+            client().get().uri("/api/v1/topics?" + query).exchange()
+                    .expectStatus().isBadRequest()
+                    .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                    .expectBody()
+                    .jsonPath("$.type").isEqualTo("urn:exoverse:error:validation-failed")
+                    .jsonPath("$.title").isEqualTo("Validation Failed")
+                    .jsonPath("$.status").isEqualTo(400)
+                    .jsonPath("$.errors[0].field").isEqualTo("category")
+                    .jsonPath("$.errors[0].message").isEqualTo("must be the slug of an existing collection");
+        }
 
         client().get().uri("/api/v1/topics?category=Not_A_Slug").exchange()
                 .expectStatus().isBadRequest()
@@ -144,5 +157,61 @@ class TopicListApiIntegrationTest {
         client().get().uri("/api/v1/topics/it-topic-list-route").exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.slug").isEqualTo("it-topic-list-route");
         client().get().uri("/api/v1/topics/search?q=IT Route World").exchange().expectStatus().isOk();
+    }
+
+    @Test
+    void filtersByEvidenceAloneAndWithACategoryAcrossPagesWithMatchingTotals() {
+        long listed = category("it-topic-list-ev");
+        long other = category("it-topic-list-ev-other");
+        topic(listed, "it-topic-list-ev-h1", "IT Ev H1", "PUBLISHED", "HYPOTHESIS");
+        topic(listed, "it-topic-list-ev-h2", "IT Ev H2", "PUBLISHED", "HYPOTHESIS");
+        topic(listed, "it-topic-list-ev-h3", "IT Ev H3", "PUBLISHED", "HYPOTHESIS");
+        topic(listed, "it-topic-list-ev-hd", "IT Ev H0 draft", "DRAFT", "HYPOTHESIS");
+        topic(listed, "it-topic-list-ev-o1", "IT Ev O1", "PUBLISHED", "OBSERVED");
+        topic(other, "it-topic-list-ev-h4", "IT Ev H4", "PUBLISHED", "HYPOTHESIS");
+
+        TopicSearchPageDto first = get("/api/v1/topics?category=it-topic-list-ev&evidence=HYPOTHESIS&size=2");
+        assertThat(first).isNotNull();
+        assertThat(first.items()).extracting(TopicSearchItemDto::slug)
+                .containsExactly("it-topic-list-ev-h1", "it-topic-list-ev-h2");
+        assertThat(first.totalItems()).isEqualTo(3);
+        assertThat(first.totalPages()).isEqualTo(2);
+
+        TopicSearchPageDto second = get("/api/v1/topics?category=it-topic-list-ev&evidence=HYPOTHESIS&size=2&page=1");
+        assertThat(second).isNotNull();
+        assertThat(second.items()).extracting(TopicSearchItemDto::slug).containsExactly("it-topic-list-ev-h3");
+        assertThat(second.totalItems()).isEqualTo(3);
+
+        TopicSearchPageDto evidenceOnly = get("/api/v1/topics?evidence=HYPOTHESIS&size=50");
+        assertThat(evidenceOnly).isNotNull();
+        assertThat(evidenceOnly.items()).allSatisfy(item -> assertThat(item.evidenceLabel().name()).isEqualTo("HYPOTHESIS"));
+        assertThat(evidenceOnly.items()).extracting(TopicSearchItemDto::slug)
+                .filteredOn(slug -> slug.startsWith("it-topic-list-ev-"))
+                .containsExactly("it-topic-list-ev-h1", "it-topic-list-ev-h2", "it-topic-list-ev-h3", "it-topic-list-ev-h4");
+
+        TopicSearchPageDto none = get("/api/v1/topics?category=it-topic-list-ev-other&evidence=OBSERVED");
+        assertThat(none).isNotNull();
+        assertThat(none.items()).isEmpty();
+        assertThat(none.totalItems()).isZero();
+
+        TopicSearchPageDto unfiltered = get("/api/v1/topics?category=it-topic-list-ev");
+        assertThat(unfiltered).isNotNull();
+        assertThat(unfiltered.totalItems()).isEqualTo(4);
+    }
+
+    @Test
+    void anUnknownEvidenceLabelIsA400AndSoIsAnUnknownCategory() {
+        client().get().uri("/api/v1/topics?evidence=PROVEN").exchange()
+                .expectStatus().isBadRequest()
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("urn:exoverse:error:validation-failed")
+                .jsonPath("$.errors[0].field").isEqualTo("evidence");
+
+        client().get().uri("/api/v1/topics?category=it-topic-list-missing&evidence=OBSERVED").exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("urn:exoverse:error:validation-failed")
+                .jsonPath("$.errors[0].field").isEqualTo("category");
     }
 }
