@@ -6,8 +6,13 @@ import com.exoverse.seed.SeedTestBundles.Bundle;
 import com.exoverse.support.MySqlTestDatabase;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +53,35 @@ class SeedMainTest {
         int exit = SeedMain.run(args, env, new PrintStream(out, true, StandardCharsets.UTF_8),
                 new PrintStream(err, true, StandardCharsets.UTF_8));
         return new Result(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
+    }
+
+    /** Runs with a connection the test controls, to simulate failures the database cannot be made to produce. */
+    private Result run(Map<String, String> env, SeedMain.ConnectionFactory connections, String... args) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        int exit = SeedMain.run(args, env, new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8), connections);
+        return new Result(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
+    }
+
+    /** A real connection whose named method runs, then fails with the given exception. */
+    private static SeedMain.ConnectionFactory failingAfter(String methodName, Throwable failure) {
+        return (url, user, password) -> {
+            Connection real = DriverManager.getConnection(url, user, password);
+            return (Connection) Proxy.newProxyInstance(SeedMainTest.class.getClassLoader(),
+                    new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                        Object result;
+                        try {
+                            result = method.invoke(real, args);
+                        } catch (InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                        if (method.getName().equals(methodName)) {
+                            throw failure;
+                        }
+                        return result;
+                    });
+        };
     }
 
     private Path validBundle() {
@@ -162,5 +196,60 @@ class SeedMainTest {
         Result result = run(env(), "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
 
         assertThat(result.out() + result.err()).doesNotContain(dataSource.getPassword());
+    }
+
+    // ---- what an error says about the database ----------------------------------------------
+
+    @Test
+    void aFailureClosingTheConnectionAfterACommittedApplySaysTheChangesWereCommitted() {
+        Result result = run(env(), failingAfter("close", new SQLException("injected close failure")),
+                "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
+
+        assertThat(result.exit()).isEqualTo(1);
+        assertThat(result.err()).contains("DATABASE ERROR (the changes WERE committed before this error)")
+                .contains("injected close failure")
+                .doesNotContain("nothing was committed");
+        assertThat(measurements()).isEqualTo(4);
+    }
+
+    @Test
+    void aLostCommitReplyIsReportedAsAnUnknownOutcomeNeverAsNothingCommitted() {
+        Result result = run(env(), failingAfter("commit", new SQLException("injected: the reply to COMMIT was lost")),
+                "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
+
+        assertThat(result.exit()).isEqualTo(1);
+        assertThat(result.err()).contains("outcome unknown").contains("Run the dry run again")
+                .doesNotContain("nothing was committed");
+        assertThat(measurements()).as("the commit did reach the server").isEqualTo(4);
+    }
+
+    @Test
+    void anUnexpectedRuntimeErrorExitsWithOneAndSaysWhatTheDatabaseSaw() {
+        Result dryRun = run(env(), failingAfter("isReadOnly", new IllegalStateException("injected driver bug")),
+                "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--allow-remote");
+
+        assertThat(dryRun.exit()).isEqualTo(1);
+        assertThat(dryRun.err()).contains("UNEXPECTED ERROR (dry run; nothing was written)")
+                .contains("IllegalStateException: injected driver bug")
+                .contains("\tat ");
+        assertThat(measurements()).isZero();
+
+        Result afterCommit = run(env(), failingAfter("close", new IllegalStateException("injected close bug")),
+                "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
+
+        assertThat(afterCommit.exit()).isEqualTo(1);
+        assertThat(afterCommit.err()).contains("UNEXPECTED ERROR (the changes WERE committed before this error)");
+        assertThat(measurements()).isEqualTo(4);
+    }
+
+    @Test
+    void aConnectionThatCannotBeOpenedSaysNothingWasCommitted() {
+        Result result = run(env(), (url, user, password) -> {
+            throw new SQLException("injected: connection refused");
+        }, "--bundle", validBundle().toString(), "--fixtures", fixtures(), "--apply", "--allow-remote");
+
+        assertThat(result.exit()).isEqualTo(1);
+        assertThat(result.err())
+                .contains("DATABASE ERROR (nothing was committed; no database connection was open)");
     }
 }

@@ -21,6 +21,12 @@ import org.springframework.stereotype.Repository;
  * topics by {@code idx_topic_category_status_name (category_id, publication_status, name)}, already in
  * name order. The unfiltered list sorts every published topic; that is fine at atlas scale (tens to
  * hundreds of topics) and needs no new index unless measurement says otherwise.
+ *
+ * <p>The evidence filter follows the same rule: four more fixed statements, each the statement above it
+ * with {@code AND t.evidence_label = :evidence}, so each filter combination keeps its own plan. There
+ * is no index on {@code evidence_label}: with a category the rows are still found by the category index
+ * and the label is checked on them; without one the label is checked during the same scan the unfiltered
+ * list already does. The repository test records the EXPLAIN of each.
  */
 @Repository
 public class JdbcTopicListRepository implements TopicListRepository {
@@ -50,6 +56,21 @@ public class JdbcTopicListRepository implements TopicListRepository {
             LIMIT :size OFFSET :offset
             """;
 
+    public static final String PAGE_ALL_WITH_EVIDENCE_SQL = SELECT_ITEMS + """
+            WHERE t.publication_status = 'PUBLISHED'
+              AND t.evidence_label = :evidence
+            ORDER BY t.name ASC, t.slug ASC
+            LIMIT :size OFFSET :offset
+            """;
+
+    public static final String PAGE_IN_CATEGORY_WITH_EVIDENCE_SQL = SELECT_ITEMS + """
+            WHERE c.slug = :category
+              AND t.publication_status = 'PUBLISHED'
+              AND t.evidence_label = :evidence
+            ORDER BY t.name ASC, t.slug ASC
+            LIMIT :size OFFSET :offset
+            """;
+
     public static final String COUNT_ALL_SQL = """
             SELECT COUNT(*) FROM topic t WHERE t.publication_status = 'PUBLISHED'
             """;
@@ -60,6 +81,21 @@ public class JdbcTopicListRepository implements TopicListRepository {
             JOIN category c ON c.id = t.category_id
             WHERE c.slug = :category
               AND t.publication_status = 'PUBLISHED'
+            """;
+
+    public static final String COUNT_ALL_WITH_EVIDENCE_SQL = """
+            SELECT COUNT(*) FROM topic t
+            WHERE t.publication_status = 'PUBLISHED'
+              AND t.evidence_label = :evidence
+            """;
+
+    public static final String COUNT_IN_CATEGORY_WITH_EVIDENCE_SQL = """
+            SELECT COUNT(*)
+            FROM topic t
+            JOIN category c ON c.id = t.category_id
+            WHERE c.slug = :category
+              AND t.publication_status = 'PUBLISHED'
+              AND t.evidence_label = :evidence
             """;
 
     public static final String CATEGORY_EXISTS_SQL = """
@@ -73,20 +109,30 @@ public class JdbcTopicListRepository implements TopicListRepository {
     }
 
     @Override
-    public List<TopicSearchItemDto> findPublishedPage(@Nullable String categorySlug, int size, long offset) {
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("category", categorySlug)
+    public List<TopicSearchItemDto> findPublishedPage(@Nullable String categorySlug, @Nullable EvidenceLabel evidence,
+            int size, long offset) {
+        String sql = evidence == null
+                ? (categorySlug == null ? PAGE_ALL_SQL : PAGE_IN_CATEGORY_SQL)
+                : (categorySlug == null ? PAGE_ALL_WITH_EVIDENCE_SQL : PAGE_IN_CATEGORY_WITH_EVIDENCE_SQL);
+        MapSqlParameterSource params = filters(categorySlug, evidence)
                 .addValue("size", size)
                 .addValue("offset", offset);
-        String sql = categorySlug == null ? PAGE_ALL_SQL : PAGE_IN_CATEGORY_SQL;
         return jdbc.query(sql, params, JdbcTopicListRepository::mapRow);
     }
 
     @Override
-    public long countPublished(@Nullable String categorySlug) {
-        String sql = categorySlug == null ? COUNT_ALL_SQL : COUNT_IN_CATEGORY_SQL;
-        Long count = jdbc.queryForObject(sql, new MapSqlParameterSource("category", categorySlug), Long.class);
+    public long countPublished(@Nullable String categorySlug, @Nullable EvidenceLabel evidence) {
+        String sql = evidence == null
+                ? (categorySlug == null ? COUNT_ALL_SQL : COUNT_IN_CATEGORY_SQL)
+                : (categorySlug == null ? COUNT_ALL_WITH_EVIDENCE_SQL : COUNT_IN_CATEGORY_WITH_EVIDENCE_SQL);
+        Long count = jdbc.queryForObject(sql, filters(categorySlug, evidence), Long.class);
         return count != null ? count : 0L;
+    }
+
+    private static MapSqlParameterSource filters(@Nullable String categorySlug, @Nullable EvidenceLabel evidence) {
+        return new MapSqlParameterSource()
+                .addValue("category", categorySlug)
+                .addValue("evidence", evidence == null ? null : evidence.name());
     }
 
     @Override

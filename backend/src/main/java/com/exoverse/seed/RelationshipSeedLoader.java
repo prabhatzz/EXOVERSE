@@ -70,33 +70,11 @@ public final class RelationshipSeedLoader {
     /** Validates, then inserts everything in one transaction, or nothing. */
     public SeedReport apply(RelationshipBundle bundle) {
         RelationshipBundleValidator.validate(bundle);
-        boolean originalAutoCommit = true;
-        boolean locked = false;
-        try {
-            originalAutoCommit = connection.getAutoCommit();
-            locked = lock.acquire();
-            connection.setAutoCommit(false);
+        return SeedTransaction.run(connection, lock, "relationship seed", () -> {
             SeedReport report = execute(bundle, true);
             postChecks();
-            connection.commit();
             return report;
-        } catch (SQLException | RuntimeException e) {
-            rollbackQuietly();
-            if (e instanceof SeedBundleException seed) {
-                throw new SeedBundleException(seed.getMessage() + " (nothing was committed)", seed);
-            }
-            throw new SeedBundleException("The relationship seed failed and was rolled back (nothing was committed): "
-                    + e.getMessage(), e);
-        } finally {
-            try {
-                connection.setAutoCommit(originalAutoCommit);
-            } catch (SQLException ignored) {
-                // The connection is discarded by the caller.
-            }
-            if (locked) {
-                lock.release();
-            }
-        }
+        });
     }
 
     // ---- the inserts --------------------------------------------------------------------------
@@ -236,14 +214,6 @@ public final class RelationshipSeedLoader {
         Map<String, List<String>> violations = RelationshipInvariantRules.violations(connection);
         if (!violations.isEmpty()) {
             throw new SeedBundleException("Relationship rules failed after the inserts: " + violations);
-        }
-    }
-
-    private void rollbackQuietly() {
-        try {
-            connection.rollback();
-        } catch (SQLException ignored) {
-            // If the rollback itself fails the server rolls back when the session ends.
         }
     }
 

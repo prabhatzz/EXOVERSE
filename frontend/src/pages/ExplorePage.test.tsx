@@ -186,8 +186,16 @@ it("says so when a known collection has no published topics yet", async () => {
   expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
 });
 
+/** The API's answer for a well-formed collection slug that no collection has (Blueprint v0.3 section 7). */
+function invalidParameter(field: string, message: string) {
+  return HttpResponse.json(
+    { type: "urn:exoverse:error:validation-failed", title: "Validation Failed", status: 400,
+      detail: "One or more request parameters failed validation.", errors: [{ field, message }] },
+    { status: 400, headers: { "Content-Type": "application/problem+json" } });
+}
+
 it("shows Collection not found for an unknown collection, with no filter marked current", async () => {
-  topics(() => problemResponse(404, "urn:exoverse:error:category-not-found", "Category Not Found"));
+  topics(() => invalidParameter("category", "must be the slug of an existing collection"));
   open("/explore?category=syn-missing");
 
   expect(await screen.findByRole("heading", { level: 2, name: "Collection not found" })).toBeVisible();
@@ -196,6 +204,23 @@ it("shows Collection not found for an unknown collection, with no filter marked 
   const filters = screen.getByRole("navigation", { name: "Collections" });
   expect(within(filters).getByRole("link", { name: "All" })).not.toHaveAttribute("aria-current");
   expect(requests).toHaveLength(1);
+});
+
+it("shows Collection not found for an unknown collection with an evidence label, without retrying", async () => {
+  topics(() => invalidParameter("category", "must be the slug of an existing collection"));
+  open("/explore?category=syn-missing&evidence=OBSERVED&page=2");
+
+  expect(await screen.findByRole("heading", { level: 2, name: "Collection not found" })).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(requests.map(params)).toEqual([{ category: "syn-missing", evidence: "OBSERVED", page: "1", size: "20" }]);
+});
+
+it("treats a 400 about another parameter as a load error, not as a missing collection", async () => {
+  topics(() => invalidParameter("evidence", "must be one of OBSERVED, ESTABLISHED, THEORETICAL, HYPOTHESIS, SPECULATIVE"));
+  open("/explore?category=syn-first");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("The topics couldn’t be loaded.");
+  expect(screen.queryByRole("heading", { level: 2, name: "Collection not found" })).not.toBeInTheDocument();
 });
 
 it("makes no request for a malformed collection or page in the URL", async () => {
@@ -232,4 +257,151 @@ it("still lists topics when the collections cannot be loaded, offering a retry f
   const filters = screen.getByRole("navigation", { name: "Collections" });
   expect(await within(filters).findByRole("alert")).toHaveTextContent("The collections couldn’t be loaded.");
   expect(within(filters).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
+});
+
+// ---- the evidence filter ----------------------------------------------------------------------
+
+const evidenceFilter = () => screen.getByRole("navigation", { name: "Evidence" });
+const location = (router: { state: { location: { pathname: string; search: string } } }) =>
+  router.state.location.pathname + router.state.location.search;
+
+it("offers Any evidence and the five labels, strongest first, keeping the collection and dropping the page", async () => {
+  topics(() => pageOf(worlds("First", 2), 1, 22));
+  open("/explore?category=syn-first&page=2");
+
+  const links = within(evidenceFilter()).getAllByRole("link");
+  expect(links.map(link => link.textContent)).toEqual(
+    ["Any evidence", "Observed", "Established", "Theoretical", "Hypothesis", "Speculative"]);
+  expect(links.map(link => link.getAttribute("href"))).toEqual([
+    "/explore?category=syn-first",
+    "/explore?category=syn-first&evidence=OBSERVED",
+    "/explore?category=syn-first&evidence=ESTABLISHED",
+    "/explore?category=syn-first&evidence=THEORETICAL",
+    "/explore?category=syn-first&evidence=HYPOTHESIS",
+    "/explore?category=syn-first&evidence=SPECULATIVE",
+  ]);
+  expect(within(evidenceFilter()).getByRole("link", { name: "Any evidence" })).toHaveAttribute("aria-current", "true");
+  await screen.findByRole("link", { name: "First 1" });
+});
+
+it("filters by the chosen label: the URL changes, the page resets, and the previous list is never shown", async () => {
+  topics(url => url.searchParams.get("evidence") === "HYPOTHESIS"
+    ? pageOf([makeItem({ slug: "syn-hyp", name: "Synthetic Hyp", evidenceLabel: "HYPOTHESIS" })])
+    : pageOf(worlds("Any", 20), 1, 45), 30);
+  const user = open("/explore?category=syn-first&page=2");
+  await screen.findByRole("link", { name: "Any 1" });
+
+  await user.click(within(evidenceFilter()).getByRole("link", { name: "Hypothesis" }));
+
+  expect(location(user.router)).toBe("/explore?category=syn-first&evidence=HYPOTHESIS");
+  expect(mainStatus()).toHaveTextContent("Loading topics…");
+  expect(screen.queryByRole("link", { name: "Any 1" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Synthetic Hyp" })).toBeVisible();
+  expect(requests.map(params).at(-1)).toEqual({ category: "syn-first", evidence: "HYPOTHESIS", page: "0", size: "20" });
+  expect(within(evidenceFilter()).getByRole("link", { name: "Hypothesis" })).toHaveAttribute("aria-current", "true");
+  expect(within(evidenceFilter()).getByRole("link", { name: "Any evidence" })).not.toHaveAttribute("aria-current");
+  expect(await screen.findByText("Collection: Synthetic First · Evidence: Hypothesis")).toBeVisible();
+  expect(document.title).toBe("Synthetic First · Hypothesis — Explore — Exoverse");
+  expect(screen.getByRole("heading", { level: 1, name: "Explore" })).toHaveFocus();
+
+  // Back returns to the unfiltered second page.
+  await user.router.navigate(-1);
+  expect(await screen.findByRole("link", { name: "Any 1" })).toBeVisible();
+  expect(location(user.router)).toBe("/explore?category=syn-first&page=2");
+  expect(within(evidenceFilter()).getByRole("link", { name: "Any evidence" })).toHaveAttribute("aria-current", "true");
+});
+
+it("restores the evidence label and page from the URL, and keeps both in the pagination and collection links", async () => {
+  topics(() => pageOf(worlds("Observed", 20).map(item => ({ ...item, evidenceLabel: "OBSERVED" as const })), 1, 45));
+  open("/explore?evidence=OBSERVED&page=2");
+
+  await screen.findByRole("link", { name: "Observed 1" });
+  expect(requests.map(params)).toEqual([{ evidence: "OBSERVED", page: "1", size: "20" }]);
+  expect(within(evidenceFilter()).getByRole("link", { name: "Observed" })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByText("All published topics · Evidence: Observed")).toBeVisible();
+  expect(document.title).toBe("Observed — Explore — Exoverse");
+
+  const pagination = screen.getByRole("navigation", { name: "Pagination" });
+  expect(pagination).toHaveTextContent("Page 2 of 3");
+  expect(within(pagination).getByRole("link", { name: "Previous page" })).toHaveAttribute("href", "/explore?evidence=OBSERVED");
+  expect(within(pagination).getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/explore?evidence=OBSERVED&page=3");
+
+  const collections = screen.getByRole("navigation", { name: "Collections" });
+  expect(within(collections).getByRole("link", { name: "All" })).toHaveAttribute("href", "/explore?evidence=OBSERVED");
+  expect(await within(collections).findByRole("link", { name: "Synthetic Single" }))
+    .toHaveAttribute("href", "/explore?category=syn-single&evidence=OBSERVED");
+});
+
+it("combines a collection with the evidence label when a collection is chosen", async () => {
+  topics(url => pageOf([makeItem({ slug: `syn-${url.searchParams.get("category") ?? "all"}`,
+    name: `Speculative in ${url.searchParams.get("category") ?? "all"}`, evidenceLabel: "SPECULATIVE" })]));
+  const user = open("/explore?evidence=SPECULATIVE");
+  await screen.findByRole("link", { name: "Speculative in all" });
+
+  await user.click(await within(screen.getByRole("navigation", { name: "Collections" })).findByRole("link", { name: "Synthetic Single" }));
+
+  expect(location(user.router)).toBe("/explore?category=syn-single&evidence=SPECULATIVE");
+  expect(await screen.findByRole("link", { name: "Speculative in syn-single" })).toBeVisible();
+  expect(requests.map(params).at(-1)).toEqual({ category: "syn-single", evidence: "SPECULATIVE", page: "0", size: "20" });
+  expect(within(evidenceFilter()).getByRole("link", { name: "Speculative" })).toHaveAttribute("aria-current", "true");
+});
+
+it("clears the evidence label with Any evidence, keeping the collection and going back to the first page", async () => {
+  topics(url => url.searchParams.has("evidence") ? pageOf(worlds("Filtered", 20), 1, 30) : pageOf(worlds("Everything", 2)));
+  const user = open("/explore?category=syn-first&evidence=THEORETICAL&page=2");
+  await screen.findByRole("link", { name: "Filtered 1" });
+
+  await user.click(within(evidenceFilter()).getByRole("link", { name: "Any evidence" }));
+
+  expect(location(user.router)).toBe("/explore?category=syn-first");
+  expect(await screen.findByRole("link", { name: "Everything 1" })).toBeVisible();
+  expect(requests.map(params).at(-1)).toEqual({ category: "syn-first", page: "0", size: "20" });
+  expect(screen.getByText("Collection: Synthetic First")).toBeVisible();
+});
+
+it("says so when no published topic has the chosen label, with or without a collection", async () => {
+  topics(() => pageOf([]));
+  open("/explore?evidence=SPECULATIVE");
+  expect(await screen.findByText("No published topics are labelled Speculative yet.")).toBeVisible();
+});
+
+it("says so when no published topic in the collection has the chosen label", async () => {
+  topics(() => pageOf([]));
+  open("/explore?category=syn-first&evidence=ESTABLISHED");
+  expect(await screen.findByText("No published topics in this collection are labelled Established yet.")).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+});
+
+it("shows an error with a retry that keeps the evidence label", async () => {
+  let failing = true;
+  topics(() => failing ? problemResponse(503, "about:blank", "Service Unavailable")
+    : pageOf([makeItem({ slug: "syn-retried", name: "Synthetic Retried", evidenceLabel: "THEORETICAL" })]));
+  const user = open("/explore?evidence=THEORETICAL");
+
+  expect(mainStatus()).toHaveTextContent("Loading topics…");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("The topics couldn’t be loaded.");
+  failing = false;
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("link", { name: "Synthetic Retried" })).toBeVisible();
+  expect(requests.map(params).every(p => p.evidence === "THEORETICAL")).toBe(true);
+});
+
+it("makes no request for an unknown evidence label and offers the way back with the collection kept", async () => {
+  topics(() => pageOf([]));
+  open("/explore?category=syn-first&evidence=observed&page=2");
+
+  expect(screen.getByRole("heading", { level: 2, name: "Unknown evidence label" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Show topics with any evidence label" })).toHaveAttribute("href", "/explore?category=syn-first");
+  expect(document.title).toBe("Unknown evidence label — Exoverse");
+  for (const link of within(evidenceFilter()).getAllByRole("link")) expect(link).not.toHaveAttribute("aria-current");
+  await screen.findByRole("link", { name: "Synthetic First" });
+  expect(requests).toHaveLength(0);
+});
+
+it("keeps the evidence label in the first-page link of Page not found", async () => {
+  topics(() => pageOf([], 8, 3));
+  open("/explore?evidence=HYPOTHESIS&page=9");
+  expect(await screen.findByRole("heading", { level: 2, name: "Page not found" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/explore?evidence=HYPOTHESIS");
 });

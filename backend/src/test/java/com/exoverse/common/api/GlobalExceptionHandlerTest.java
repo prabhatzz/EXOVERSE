@@ -160,9 +160,28 @@ class GlobalExceptionHandlerTest {
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
     }
 
+    @Test
+    void mapsAnInvalidRequestParameterToTheValidationProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/test/unknown-parameter"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.title").value("Validation Failed"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value("One or more request parameters failed validation."))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("thing"))
+                .andExpect(jsonPath("$.errors[0].message").value("must name an existing thing"));
+    }
+
     @RestController
     @RequestMapping("/api/v1/test")
     static class TestController {
+
+        @GetMapping("/unknown-parameter")
+        void unknownParameter() {
+            throw new com.exoverse.common.exception.InvalidRequestParameterException("thing", "must name an existing thing");
+        }
 
         @PostMapping("/validate")
         void validate(@Valid @RequestBody SamplePayload payload) {

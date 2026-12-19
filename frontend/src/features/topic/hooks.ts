@@ -15,11 +15,13 @@ export function useTopic(slug: string) {
   return { query, notFound };
 }
 
-// Mounted only in the successfully loaded topic; a related failure stays local.
-export function useRelatedTopics(slug: string) {
+// Mounted only in the successfully loaded topic; a related failure stays local. `enabled` lets
+// "Explore more connections" wait for a click; it shares the cache entry with that topic's own page.
+export function useRelatedTopics(slug: string, enabled = true) {
   return useQuery({
     queryKey: ["topic-related", slug],
     queryFn: ({ signal }) => getRelatedTopics(slug, signal),
+    enabled,
     staleTime: 60_000,
   });
 }

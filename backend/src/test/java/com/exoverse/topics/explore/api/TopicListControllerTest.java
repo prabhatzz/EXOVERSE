@@ -1,5 +1,6 @@
 package com.exoverse.topics.explore.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -15,16 +16,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.exoverse.common.api.GlobalExceptionHandler;
 import com.exoverse.common.config.CorsProperties;
 import com.exoverse.common.config.WebConfig;
+import com.exoverse.common.exception.InvalidRequestParameterException;
 import com.exoverse.common.domain.EvidenceLabel;
 import com.exoverse.topics.api.dto.CategoryDto;
 import com.exoverse.topics.domain.ResearchStatus;
-import com.exoverse.topics.explore.service.CategoryNotFoundException;
 import com.exoverse.topics.explore.service.TopicListService;
+import com.exoverse.topics.explore.service.TopicListServiceImpl;
 import com.exoverse.topics.search.api.dto.TopicSearchItemDto;
 import com.exoverse.topics.search.api.dto.TopicSearchPageDto;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -57,7 +63,7 @@ class TopicListControllerTest {
 
     @Test
     void returnsThePageEnvelopeWithDefaultPageAndSizeAndNoCategory() throws Exception {
-        when(service.list(null, 0, 20)).thenReturn(new TopicSearchPageDto(List.of(ITEM), 0, 20, 1, 1));
+        when(service.list(null, null, 0, 20)).thenReturn(new TopicSearchPageDto(List.of(ITEM), 0, 20, 1, 1));
 
         mockMvc.perform(get("/api/v1/topics"))
                 .andExpect(status().isOk())
@@ -79,25 +85,49 @@ class TopicListControllerTest {
 
     @Test
     void passesCategoryPageAndSizeToTheService() throws Exception {
-        when(service.list("syn-cat", 2, 5)).thenReturn(new TopicSearchPageDto(List.of(), 2, 5, 7, 2));
+        when(service.list("syn-cat", null, 2, 5)).thenReturn(new TopicSearchPageDto(List.of(), 2, 5, 7, 2));
 
         mockMvc.perform(get("/api/v1/topics").param("category", "syn-cat").param("page", "2").param("size", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items", hasSize(0)))
                 .andExpect(jsonPath("$.totalItems").value(7));
-        verify(service).list("syn-cat", 2, 5);
+        verify(service).list("syn-cat", null, 2, 5);
+    }
+
+    /** Blueprint v0.3 section 7: category must be a known code, else 400, in the standard validation format. */
+    @Test
+    void anUnknownCategoryIsAValidationProblem() throws Exception {
+        when(service.list("syn-unknown", null, 0, 20)).thenThrow(unknownCategory());
+
+        mockMvc.perform(get("/api/v1/topics").param("category", "syn-unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.title").value("Validation Failed"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("category"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be the slug of an existing collection"))
+                .andExpect(jsonPath("$.code").doesNotExist());
     }
 
     @Test
-    void anUnknownCategoryIsANotFoundProblem() throws Exception {
-        when(service.list("syn-unknown", 0, 20)).thenThrow(new CategoryNotFoundException("syn-unknown"));
+    void anUnknownCategoryIsAValidationProblemWithAnEvidenceLabelOrAPage() throws Exception {
+        when(service.list("syn-unknown", EvidenceLabel.OBSERVED, 0, 20)).thenThrow(unknownCategory());
+        when(service.list("syn-unknown", null, 3, 20)).thenThrow(unknownCategory());
 
-        mockMvc.perform(get("/api/v1/topics").param("category", "syn-unknown"))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.type").value("urn:exoverse:error:category-not-found"))
-                .andExpect(jsonPath("$.title").value("Category Not Found"))
-                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
+        mockMvc.perform(get("/api/v1/topics").param("category", "syn-unknown").param("evidence", "OBSERVED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("category"));
+        mockMvc.perform(get("/api/v1/topics").param("category", "syn-unknown").param("page", "3"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("category"));
+    }
+
+    private static InvalidRequestParameterException unknownCategory() {
+        return new InvalidRequestParameterException("category", TopicListServiceImpl.UNKNOWN_CATEGORY_MESSAGE);
     }
 
     @ParameterizedTest
@@ -142,7 +172,7 @@ class TopicListControllerTest {
 
     @Test
     void anUnexpectedFailureIsAGenericServerErrorThatLeaksNothing() throws Exception {
-        when(service.list(any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("synthetic secret detail"));
+        when(service.list(any(), any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("synthetic secret detail"));
 
         mockMvc.perform(get("/api/v1/topics"))
                 .andExpect(status().isInternalServerError())
@@ -153,5 +183,54 @@ class TopicListControllerTest {
     @Test
     void onlyGetIsSupported() throws Exception {
         mockMvc.perform(post("/api/v1/topics")).andExpect(status().isMethodNotAllowed());
+    }
+
+    // ---- the evidence filter ----------------------------------------------------------------
+
+    @ParameterizedTest
+    @EnumSource(EvidenceLabel.class)
+    void passesEachEvidenceLabelToTheService(EvidenceLabel evidence) throws Exception {
+        when(service.list(null, evidence, 0, 20)).thenReturn(new TopicSearchPageDto(List.of(ITEM), 0, 20, 1, 1));
+
+        mockMvc.perform(get("/api/v1/topics").param("evidence", evidence.name()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(1)));
+        verify(service).list(null, evidence, 0, 20);
+    }
+
+    @Test
+    void passesCategoryEvidencePageAndSizeTogether() throws Exception {
+        when(service.list("syn-cat", EvidenceLabel.SPECULATIVE, 1, 5))
+                .thenReturn(new TopicSearchPageDto(List.of(), 1, 5, 6, 2));
+
+        mockMvc.perform(get("/api/v1/topics").param("category", "syn-cat").param("evidence", "SPECULATIVE")
+                        .param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(6))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        verify(service).list("syn-cat", EvidenceLabel.SPECULATIVE, 1, 5);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "observed", "Observed", "UNKNOWN", "OBSERVED,HYPOTHESIS", " OBSERVED", "OBSERVED ",
+            "UNDER_INVESTIGATION", "MEASURED"})
+    void rejectsAnUnknownEvidenceLabelWithoutCallingTheService(String evidence) throws Exception {
+        mockMvc.perform(get("/api/v1/topics").param("evidence", evidence))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("evidence"))
+                .andExpect(jsonPath("$.errors[0].message")
+                        .value("must be one of OBSERVED, ESTABLISHED, THEORETICAL, HYPOTHESIS, SPECULATIVE"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void theEvidencePatternListsExactlyTheEvidenceLabels() {
+        String pattern = TopicListController.EVIDENCE_PATTERN;
+        Set<String> listed = Set.of(pattern.substring(pattern.indexOf('(') + 1, pattern.lastIndexOf(')')).split("\\|"));
+        Set<String> labels = Arrays.stream(EvidenceLabel.values()).map(Enum::name).collect(Collectors.toSet());
+
+        assertThat(listed).isEqualTo(labels);
     }
 }

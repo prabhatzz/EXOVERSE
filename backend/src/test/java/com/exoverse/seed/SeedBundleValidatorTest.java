@@ -447,4 +447,73 @@ class SeedBundleValidatorTest {
                 .hasMessageContaining("must be VERIFIED")
                 .hasMessageContaining("only approved, PUBLISHED measurements");
     }
+
+    // ---- source identity spelling, optional collections, text values ----------------------------
+
+    @Test
+    void arxivAndUrlIdentifiedSourcesInCanonicalFormAreValid() {
+        assertThat(SeedBundleValidator.check(SeedTestBundles.withArxivAndUrlSources().read(directory))).isEmpty();
+    }
+
+    @Test
+    void anIdentityFormingIdentifierMustBeWrittenInItsCanonicalForm() {
+        // The DOI keeps its identity, so nothing else in the bundle needs to change.
+        assertRejected(b -> b.source(0).put("doi", "https://doi.org/" + SeedTestBundles.DOI_A),
+                "doi 'https://doi.org/10.9999/synthetic.a' is not in canonical form; write it as '10.9999/synthetic.a'");
+        assertRejected(b -> b.source(0).put("doi", "10.9999/SYNTHETIC.A"), "is not in canonical form");
+
+        for (String[] variant : new String[][] {
+                {"arxivId", "arXiv:9912.00001", "9912.00001"},
+                {"arxivId", "9912.00001v3", "9912.00001"},
+                {"url", "HTTPS://Example.org/synthetic-source-d", "https://example.org/synthetic-source-d"},
+                {"url", "https://example.org/synthetic-source-d/", "https://example.org/synthetic-source-d"},
+                {"url", "https://example.org:443/synthetic-source-d", "https://example.org/synthetic-source-d"}}) {
+            Bundle bundle = SeedTestBundles.withArxivAndUrlSources();
+            bundle.source(variant[0].equals("arxivId") ? 0 : 1).put(variant[0], variant[1]);
+            assertThat(SeedBundleValidator.check(bundle.read(directory))).as(variant[1])
+                    .anySatisfy(problem -> assertThat(problem)
+                            .contains(variant[0] + " '" + variant[1] + "' is not in canonical form")
+                            .contains("write it as '" + variant[2] + "'"));
+        }
+    }
+
+    @Test
+    void anIdentifierThatDoesNotFormTheIdentityIsNotHeldToTheCanonicalRule() {
+        // Source A keeps its DOI identity; an arXiv id beside it is stored as given.
+        assertThat(problemsAfter(b -> b.source(0).put("arxivId", "arXiv:9912.00001v2"))).isEmpty();
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void emptyAliasesAndEventsAreValidButTheKeysMustBePresent() {
+        assertThat(problemsAfter(b -> {
+            ((List<String>) b.topic().get("aliases")).clear();
+            ((List<Object>) b.topic().get("events")).clear();
+        })).isEmpty();
+        // The bundle format has no defaults: an absent list is an error, not an empty one.
+        assertReadFails(b -> b.topic().remove("aliases"), "aliases must be a JSON array");
+        assertReadFails(b -> b.topic().remove("events"), "events must be a JSON array");
+    }
+
+    @Test
+    void aTextPropertyTakesOnlyATextValue() {
+        Consumer<Bundle> addTextProperty = b -> b.list("properties").add(SeedTestBundles.map(
+                "key", "synthetic_class", "label", "Synthetic class", "canonicalUnit", null, "valueType", "TEXT",
+                "displayOrder", 3, "description", null, "valueZeroPolicy", "ALLOWED",
+                "uncertaintyZeroPolicy", "ALLOWED", "min", null, "minInclusive", false, "max", null,
+                "maxInclusive", false, "noPrimary", false));
+        assertRejected(b -> {
+            addTextProperty.accept(b);
+            b.addMeasurement(SeedTestBundles.paperMeasurement("synthetic_class", SeedTestBundles.ID_A, "3",
+                    "count", true));
+        }, "property 'synthetic_class' is text and needs valueText");
+        assertThat(problemsAfter(b -> {
+            addTextProperty.accept(b);
+            Map<String, Object> text = SeedTestBundles.paperMeasurement("synthetic_class", SeedTestBundles.ID_A,
+                    null, null, true);
+            text.put("valueText", "synthetic class Z");
+            b.rehash(text);
+            b.addMeasurement(text);
+        })).isEmpty();
+    }
 }
