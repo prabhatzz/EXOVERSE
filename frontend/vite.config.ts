@@ -17,6 +17,11 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // At most half the logical cores. Every test file builds its own jsdom, so at the default (all cores but
+    // one) every worker starts jsdom, React, Testing Library and MSW at the same moment; on a busy machine
+    // that starved the first test of each file past Testing Library's 1-second waits (measured in the M4
+    // test-stability investigation: the same tests took 5-10 times longer than when run alone).
+    maxWorkers: "50%",
     exclude: [...configDefaults.exclude, "e2e/**"], // Playwright specs, run by `npm run e2e`
   },
 });
