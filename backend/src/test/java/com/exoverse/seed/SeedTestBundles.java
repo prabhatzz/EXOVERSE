@@ -24,6 +24,11 @@ final class SeedTestBundles {
     static final String DOI_B = "10.9999/synthetic.b";
     static final String ID_A = "doi:" + DOI_A;
     static final String ID_B = "doi:" + DOI_B;
+    /** Synthetic: new-style arXiv ids began in 2007, so a 9912 (December 1999) one cannot exist. */
+    static final String ARXIV_C = "9912.00001";
+    static final String URL_D = "https://example.org/synthetic-source-d";
+    static final String ID_C = "arxiv:" + ARXIV_C;
+    static final String ID_D = "url:" + URL_D;
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -102,9 +107,12 @@ final class SeedTestBundles {
 
     static String hashOf(Map<String, Object> m) {
         String identity = (String) m.get("sourceIdentity");
+        String value = identity.substring(identity.indexOf(':') + 1);
+        SourceIdentity source = identity.startsWith("doi:") ? SourceIdentity.of(value, null, null)
+                : identity.startsWith("arxiv:") ? SourceIdentity.of(null, value, null)
+                : SourceIdentity.of(null, null, value);
         return MeasurementHash.compute(new MeasurementHash.Fields(
-                (String) m.get("topicSlug"), (String) m.get("propertyKey"),
-                SourceIdentity.of(identity.substring("doi:".length()), null, null),
+                (String) m.get("topicSlug"), (String) m.get("propertyKey"), source,
                 decimal(m.get("valueNumber")), (String) m.get("valueText"), (String) m.get("unit"),
                 decimal(m.get("uncertaintyPlus")), decimal(m.get("uncertaintyMinus")),
                 LimitFlag.valueOf((String) m.get("limitFlag")), (String) m.get("originalValue"),
@@ -156,6 +164,33 @@ final class SeedTestBundles {
                 "approval", approval());
         m.put("expectedHash", hashOf(m));
         return m;
+    }
+
+    /**
+     * The valid bundle with source A identified by an arXiv id ({@link #ID_C}) and source B by a
+     * URL ({@link #ID_D}) instead of DOIs, every reference to them rewritten and every hash
+     * recomputed.
+     */
+    @SuppressWarnings("unchecked")
+    static Bundle withArxivAndUrlSources() {
+        Bundle b = valid();
+        b.source(0).put("doi", null);
+        b.source(0).put("arxivId", ARXIV_C);
+        b.source(0).put("sourceType", "PREPRINT");
+        b.source(1).put("doi", null);
+        b.source(1).put("url", URL_D);
+        b.source(1).put("sourceType", "AGENCY_PAGE");
+        Map<String, String> renamed = Map.of(ID_A, ID_C, ID_B, ID_D);
+        List<String> topicSources = (List<String>) b.topic().get("sourceIdentities");
+        topicSources.replaceAll(renamed::get);
+        for (Map<String, Object> event : (List<Map<String, Object>>) b.topic().get("events")) {
+            event.put("sourceIdentity", renamed.get((String) event.get("sourceIdentity")));
+        }
+        for (Map<String, Object> m : b.list("measurements")) {
+            m.put("sourceIdentity", renamed.get((String) m.get("sourceIdentity")));
+        }
+        b.rehashAll();
+        return b;
     }
 
     /** A valid synthetic bundle: 1 category, 2 properties, 2 sources, 1 topic, 4 measurements. */

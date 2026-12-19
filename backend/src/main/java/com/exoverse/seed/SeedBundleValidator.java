@@ -108,6 +108,7 @@ public final class SeedBundleValidator {
                     errors.add("duplicate source identity " + identity.value());
                 }
                 identities.put(identity.value(), identity);
+                requireCanonicalIdentifier(errors, source, identity);
             } catch (UnidentifiableSourceException e) {
                 errors.add("source '" + source.referenceLabel() + "': " + e.getMessage());
             }
@@ -182,6 +183,24 @@ public final class SeedBundleValidator {
         }
         if (property.min() != null && property.max() != null && property.min().compareTo(property.max()) > 0) {
             errors.add(label + ": min is greater than max");
+        }
+    }
+
+    /**
+     * The identifier that forms a source's identity (its DOI, else its arXiv id, else its URL) must
+     * be written in the canonical form {@link SourceIdentity} reduces it to. The loader finds an
+     * existing source by the stored column value, so a second spelling of the same identity (an
+     * {@code arXiv:} prefix, a version suffix, an upper-case host, a trailing slash) would insert a
+     * duplicate source row, and the relationship loader, which looks sources up by the canonical
+     * value, could not find it.
+     */
+    private static void requireCanonicalIdentifier(List<String> errors, Source source, SourceIdentity identity) {
+        String field = source.doi() != null ? "doi" : source.arxivId() != null ? "arxivId" : "url";
+        String written = source.doi() != null ? source.doi() : source.arxivId() != null ? source.arxivId() : source.url();
+        String canonical = identity.value().substring(identity.value().indexOf(':') + 1);
+        if (!written.equals(canonical)) {
+            errors.add("source '" + source.referenceLabel() + "': " + field + " '" + written
+                    + "' is not in canonical form; write it as '" + canonical + "' (identity " + identity.value() + ")");
         }
     }
 

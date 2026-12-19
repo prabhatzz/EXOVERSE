@@ -71,33 +71,11 @@ public final class ExperienceSeedLoader {
     /** Validates, then inserts everything in one transaction, or nothing. */
     public SeedReport apply(ExperienceBundle bundle) {
         ExperienceBundleValidator.validate(bundle);
-        boolean originalAutoCommit = true;
-        boolean locked = false;
-        try {
-            originalAutoCommit = connection.getAutoCommit();
-            locked = lock.acquire();
-            connection.setAutoCommit(false);
+        return SeedTransaction.run(connection, lock, "experience seed", () -> {
             SeedReport report = execute(bundle, true);
             postChecks();
-            connection.commit();
             return report;
-        } catch (SQLException | RuntimeException e) {
-            rollbackQuietly();
-            if (e instanceof SeedBundleException seed) {
-                throw new SeedBundleException(seed.getMessage() + " (nothing was committed)", seed);
-            }
-            throw new SeedBundleException("The experience seed failed and was rolled back (nothing was committed): "
-                    + e.getMessage(), e);
-        } finally {
-            try {
-                connection.setAutoCommit(originalAutoCommit);
-            } catch (SQLException ignored) {
-                // The connection is discarded by the caller.
-            }
-            if (locked) {
-                lock.release();
-            }
-        }
+        });
     }
 
     // ---- the inserts --------------------------------------------------------------------------
@@ -213,14 +191,6 @@ public final class ExperienceSeedLoader {
         Map<String, List<String>> violations = ExperienceInvariantRules.violations(connection);
         if (!violations.isEmpty()) {
             throw new SeedBundleException("Experience rules failed after the inserts: " + violations);
-        }
-    }
-
-    private void rollbackQuietly() {
-        try {
-            connection.rollback();
-        } catch (SQLException ignored) {
-            // If the rollback itself fails the server rolls back when the session ends.
         }
     }
 

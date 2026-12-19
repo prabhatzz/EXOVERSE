@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -335,11 +336,207 @@ class SeedLoaderTest {
 
         try (Connection real = dataSource.getConnection()) {
             Connection dying = dyingAtCommit(real);
+            // From the client's side a failed commit cannot be told apart from a committed one whose
+            // reply was lost, so the loader reports the outcome as unknown, never "nothing was committed".
             assertThatThrownBy(() -> new SeedLoader(dying, fixtures).apply(bundle))
-                    .isInstanceOf(SeedBundleException.class);
+                    .isInstanceOf(SeedCommitOutcomeUnknownException.class)
+                    .hasMessageContaining("whether it was applied is unknown")
+                    .hasMessageNotContaining("nothing was committed");
         }
 
         assertNothingWasWritten(before);
+    }
+
+    @Test
+    void aCommitWhoseReplyIsLostIsReportedAsUnknownBecauseTheDataMayWellBeThere() throws Exception {
+        SeedBundle bundle = read(SeedTestBundles.valid());
+
+        try (Connection real = dataSource.getConnection()) {
+            Connection replyLost = (Connection) Proxy.newProxyInstance(SeedLoaderTest.class.getClassLoader(),
+                    new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                        Object result = invoke(real, method, args);
+                        if (method.getName().equals("commit")) {
+                            throw new SQLException("injected: the reply to COMMIT was lost");
+                        }
+                        return result;
+                    });
+            assertThatThrownBy(() -> new SeedLoader(replyLost, fixtures).apply(bundle))
+                    .isInstanceOf(SeedCommitOutcomeUnknownException.class)
+                    .hasMessageNotContaining("nothing was committed");
+        }
+
+        // The server did commit: this is why the loader must not claim otherwise.
+        assertThat(count("topic_measurement")).isEqualTo(4);
+    }
+
+    @Test
+    void whenTheRollbackAlsoFailsAutoCommitIsNotReEnabledSoThePartialRunIsNeverCommitted() throws Exception {
+        SeedBundle bundle = read(SeedTestBundles.valid());
+        Map<String, Object> before = snapshot();
+        List<Boolean> autoCommitCalls = new java.util.ArrayList<>();
+
+        Connection real = dataSource.getConnection();
+        try {
+            Connection failing = failingOnInsert(real, 5);
+            Connection broken = (Connection) Proxy.newProxyInstance(SeedLoaderTest.class.getClassLoader(),
+                    new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("rollback")) {
+                            throw new SQLException("injected rollback failure");
+                        }
+                        if (method.getName().equals("setAutoCommit")) {
+                            autoCommitCalls.add((Boolean) args[0]);
+                        }
+                        return invoke(failing, method, args);
+                    });
+            assertThatThrownBy(() -> new SeedLoader(broken, fixtures).apply(bundle))
+                    .isInstanceOf(SeedBundleException.class)
+                    .hasMessageContaining("injected failure on insert 5")
+                    .hasMessageContaining("the rollback failed too (injected rollback failure)")
+                    .hasMessageContaining("nothing was committed");
+            // In MySQL, SET autocommit=1 commits the open transaction: it must not be sent.
+            assertThat(autoCommitCalls).containsExactly(false);
+            assertThat(real.getAutoCommit()).isFalse();
+        } finally {
+            real.close();
+        }
+
+        // Closing the session with the transaction still open discards it.
+        assertNothingWasWritten(before);
+    }
+
+    @Test
+    void aDryRunRunsOnAReadOnlyConnectionSoAnyWriteIsRefused() throws Exception {
+        SeedBundle bundle = read(SeedTestBundles.valid());
+        Map<String, Object> before = snapshot();
+        AtomicReference<Throwable> attemptedWrite = new AtomicReference<>();
+        AtomicReference<Object> serverReadOnly = new AtomicReference<>();
+
+        try (Connection real = dataSource.getConnection()) {
+            // While the dry run is reading, try to write through the same session.
+            Connection probing = (Connection) Proxy.newProxyInstance(SeedLoaderTest.class.getClassLoader(),
+                    new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("prepareStatement") && attemptedWrite.get() == null) {
+                            try (var statement = real.createStatement()) {
+                                statement.executeUpdate("INSERT INTO category (slug, name, display_order) "
+                                        + "VALUES ('dry-run-probe', 'Dry run probe', 99)");
+                                attemptedWrite.set(new AssertionError("the write was accepted"));
+                            } catch (SQLException refused) {
+                                attemptedWrite.set(refused);
+                            }
+                            try (var statement = real.createStatement();
+                                    var rs = statement.executeQuery("SELECT @@SESSION.transaction_read_only")) {
+                                rs.next();
+                                serverReadOnly.set(rs.getObject(1));
+                            }
+                        }
+                        return invoke(real, method, args);
+                    });
+            new SeedLoader(probing, fixtures).plan(bundle);
+            assertThat(real.isReadOnly()).as("the dry run restores the session afterwards").isFalse();
+        }
+
+        // The driver refuses the write before sending it, and the server session is read-only as
+        // well, so a write that slipped past the driver would be refused by MySQL too.
+        assertThat(attemptedWrite.get()).isInstanceOf(SQLException.class)
+                .hasMessageContaining("Connection is read-only");
+        assertThat(serverReadOnly.get()).hasToString("1");
+        assertNothingWasWritten(before);
+    }
+
+    // ---- source identities, optional collections, text values ----------------------------------
+
+    @Test
+    void arxivAndUrlIdentifiedSourcesLoadOnceAndARepeatedApplyAddsNoDuplicate() throws Exception {
+        SeedBundle bundle = read(SeedTestBundles.withArxivAndUrlSources());
+
+        apply(bundle);
+        Map<String, Object> afterFirst = snapshot();
+        SeedReport second = apply(bundle);
+
+        assertThat(second.format()).contains("inserted 0");
+        assertThat(snapshot()).isEqualTo(afterFirst);
+        assertThat(count("source")).isEqualTo(2);
+        // The relationship loader finds a source by its canonical identity value: it must match.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM source WHERE arxiv_id = ? AND doi IS NULL",
+                Integer.class, SeedTestBundles.ARXIV_C)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM source WHERE url = ? AND doi IS NULL AND arxiv_id IS NULL",
+                Integer.class, SeedTestBundles.URL_D)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT source_id) FROM topic_measurement", Integer.class))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void aSecondSpellingOfAnArxivOrUrlIdentityIsRefusedRatherThanStoredAsADuplicateSource() throws Exception {
+        apply(read(SeedTestBundles.withArxivAndUrlSources()));
+        Map<String, Object> before = snapshot();
+
+        for (String[] variant : new String[][] {
+                {"arxivId", "arXiv:" + SeedTestBundles.ARXIV_C},
+                {"arxivId", SeedTestBundles.ARXIV_C + "v2"},
+                {"url", "https://EXAMPLE.org/synthetic-source-d"},
+                {"url", SeedTestBundles.URL_D + "/"},
+                {"url", "https://example.org:443/synthetic-source-d"}}) {
+            Bundle respelled = SeedTestBundles.withArxivAndUrlSources();
+            respelled.source(variant[0].equals("arxivId") ? 0 : 1).put(variant[0], variant[1]);
+            assertThatThrownBy(() -> apply(read(respelled)))
+                    .as(variant[1])
+                    .isInstanceOf(SeedBundleException.class)
+                    .hasMessageContaining("is not in canonical form");
+        }
+
+        assertThat(snapshot()).isEqualTo(before);
+        assertThat(count("source")).isEqualTo(2);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aTopicWithNoAliasesAndNoEventsLoadsAndReloadsWithoutChange() throws Exception {
+        Bundle bare = SeedTestBundles.valid();
+        ((List<String>) bare.topic().get("aliases")).clear();
+        ((List<Map<String, Object>>) bare.topic().get("events")).clear();
+        SeedBundle bundle = read(bare);
+
+        apply(bundle);
+        Map<String, Object> afterFirst = snapshot();
+        apply(bundle);
+
+        assertThat(count("topic")).isEqualTo(1);
+        assertThat(count("topic_alias")).isZero();
+        assertThat(count("discovery_event")).isZero();
+        assertThat(count("topic_source")).isEqualTo(2);
+        assertThat(snapshot()).isEqualTo(afterFirst);
+    }
+
+    @Test
+    void aTextValuedMeasurementIsStoredAsTextWithNoNumberAndReloadsWithoutChange() throws Exception {
+        Bundle withText = SeedTestBundles.valid();
+        withText.list("properties").add(SeedTestBundles.map("key", "synthetic_class", "label", "Synthetic class",
+                "canonicalUnit", null, "valueType", "TEXT", "displayOrder", 3, "description", null,
+                "valueZeroPolicy", "ALLOWED", "uncertaintyZeroPolicy", "ALLOWED",
+                "min", null, "minInclusive", false, "max", null, "maxInclusive", false, "noPrimary", false));
+        Map<String, Object> text = SeedTestBundles.paperMeasurement("synthetic_class", SeedTestBundles.ID_A, null,
+                null, true);
+        text.put("valueText", "synthetic class Z");
+        withText.rehash(text);
+        withText.addMeasurement(text);
+        SeedBundle bundle = read(withText);
+
+        apply(bundle);
+        Map<String, Object> afterFirst = snapshot();
+        SeedReport second = apply(bundle);
+
+        Map<String, Object> row = jdbc.queryForMap("SELECT m.value_text, m.value_number, m.unit, m.measurement_hash "
+                + "FROM topic_measurement m JOIN property_definition p ON p.id = m.property_id "
+                + "WHERE p.property_key = 'synthetic_class'");
+        assertThat(row.get("value_text")).isEqualTo("synthetic class Z");
+        assertThat(row.get("value_number")).isNull();
+        assertThat(row.get("unit")).isNull();
+        assertThat(row.get("measurement_hash")).isEqualTo(text.get("expectedHash"));
+        assertThat(jdbc.queryForObject("SELECT value_type FROM property_definition WHERE property_key = 'synthetic_class'",
+                String.class)).isEqualTo("TEXT");
+        assertThat(count("topic_measurement")).isEqualTo(5);
+        assertThat(second.format()).contains("inserted 0");
+        assertThat(snapshot()).isEqualTo(afterFirst);
     }
 
     @Test

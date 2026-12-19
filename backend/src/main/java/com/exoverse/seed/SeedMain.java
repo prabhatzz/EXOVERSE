@@ -29,8 +29,10 @@ import java.util.regex.Pattern;
  * {@code DB_PASSWORD}, the same names the application uses. There are no defaults, so a run can
  * never silently target a database nobody named. The password is never printed.
  *
- * <p>Exit codes: 0 success, 1 the bundle is invalid or the run failed (nothing committed), 2 bad
- * usage or missing configuration.
+ * <p>Exit codes: 0 success, 1 the bundle is invalid or the run failed, 2 bad usage or missing
+ * configuration. On exit code 1 the error line says whether the database may have changed: nothing
+ * was committed, the changes were committed before the error, or (when the commit itself failed)
+ * the outcome is unknown.
  */
 public final class SeedMain {
 
@@ -42,12 +44,23 @@ public final class SeedMain {
     private SeedMain() {
     }
 
+    /** Opens the run's one JDBC connection; tests pass their own to simulate failures. */
+    @FunctionalInterface
+    interface ConnectionFactory {
+        Connection open(String url, String user, String password) throws SQLException;
+    }
+
     public static void main(String[] args) {
         System.exit(run(args, System.getenv(), System.out, System.err));
     }
 
     /** The whole run, with its inputs and outputs passed in so tests can call it. */
     public static int run(String[] args, Map<String, String> env, PrintStream out, PrintStream err) {
+        return run(args, env, out, err, DriverManager::getConnection);
+    }
+
+    static int run(String[] args, Map<String, String> env, PrintStream out, PrintStream err,
+            ConnectionFactory connections) {
         String bundleDirectory = null;
         String relationshipsDirectory = null;
         String experiencesDirectory = null;
@@ -123,39 +136,75 @@ public final class SeedMain {
 
         out.println("Target: " + host + (target.group(2) == null ? "" : ":" + target.group(2)) + "/" + target.group(3)
                 + (apply ? "  (APPLY)" : "  (dry run)"));
+        // What the database may have seen when an error arrives, so the error line can say so.
+        boolean connected = false;
+        boolean committed = false;
         try {
             if (relationshipsDirectory != null) {
                 RelationshipBundle relationships = RelationshipBundleReader.read(directory);
-                try (Connection connection = DriverManager.getConnection(url, user, password)) {
+                try (Connection connection = connections.open(url, user, password)) {
+                    connected = true;
                     RelationshipSeedLoader loader = new RelationshipSeedLoader(connection);
                     SeedReport report = apply ? loader.apply(relationships) : loader.plan(relationships);
+                    committed = apply;
                     out.print(report.format());
                 }
                 return 0;
             }
             if (experiencesDirectory != null) {
                 ExperienceBundle experiences = ExperienceBundleReader.read(directory);
-                try (Connection connection = DriverManager.getConnection(url, user, password)) {
+                try (Connection connection = connections.open(url, user, password)) {
+                    connected = true;
                     ExperienceSeedLoader loader = new ExperienceSeedLoader(connection);
                     SeedReport report = apply ? loader.apply(experiences) : loader.plan(experiences);
+                    committed = apply;
                     out.print(report.format());
                 }
                 return 0;
             }
             SeedBundle bundle = SeedBundleReader.read(directory);
-            try (Connection connection = DriverManager.getConnection(url, user, password)) {
+            try (Connection connection = connections.open(url, user, password)) {
+                connected = true;
                 SeedLoader loader = new SeedLoader(connection, Path.of(fixtureDirectory));
                 SeedReport report = apply ? loader.apply(bundle) : loader.plan(bundle);
+                committed = apply;
                 out.print(report.format());
             }
             return 0;
+        } catch (SeedCommitOutcomeUnknownException e) {
+            err.println("DATABASE ERROR (outcome unknown: the changes may or may not have been committed): "
+                    + e.getMessage());
+            return 1;
         } catch (SeedBundleException e) {
             err.println("SEED REJECTED: " + e.getMessage());
             return 1;
         } catch (SQLException e) {
-            err.println("DATABASE ERROR (nothing was committed): " + e.getMessage());
+            err.println("DATABASE ERROR (" + outcome(apply, connected, committed) + "): " + e.getMessage());
+            return 1;
+        } catch (RuntimeException e) {
+            err.println("UNEXPECTED ERROR (" + outcome(apply, connected, committed) + "): " + e);
+            e.printStackTrace(err);
             return 1;
         }
+    }
+
+    /**
+     * What an error after the loader can say about the database. The loaders turn every failure
+     * inside their transaction into a {@link SeedBundleException}, so an error that reaches here
+     * either came before the transaction or after the commit.
+     */
+    private static String outcome(boolean apply, boolean connected, boolean committed) {
+        if (committed) {
+            return "the changes WERE committed before this error";
+        }
+        if (!connected) {
+            return "nothing was committed; no database connection was open";
+        }
+        if (!apply) {
+            return "dry run; nothing was written";
+        }
+        return "the commit was not confirmed, so changes may have been made; run the dry run to see what the"
+                + " database now holds";
     }
 
     private static int usage(PrintStream err, String message) {
