@@ -97,11 +97,13 @@ it("offers All and each collection that has published topics as filters, marking
   const filters = screen.getByRole("navigation", { name: "Collections" });
   expect(within(filters).getByRole("link", { name: "All" })).toHaveAttribute("href", "/explore");
   expect(within(filters).getByRole("link", { name: "All" })).not.toHaveAttribute("aria-current");
-  const first = await within(filters).findByRole("link", { name: "Synthetic First" });
+  const first = await within(filters).findByRole("link", { name: "Synthetic First, 45 published topics" });
   expect(first).toHaveAttribute("href", "/explore?category=syn-first");
   expect(first).toHaveAttribute("aria-current", "true");
-  expect(within(filters).getByRole("link", { name: "Synthetic Single" })).toHaveAttribute("href", "/explore?category=syn-single");
-  expect(within(filters).queryByRole("link", { name: "Synthetic Empty" })).not.toBeInTheDocument();
+  const single = within(filters).getByRole("link", { name: "Synthetic Single, 1 published topic" });
+  expect(single).toHaveAttribute("href", "/explore?category=syn-single");
+  expect(single).not.toHaveAttribute("aria-current");
+  expect(within(filters).queryByRole("link", { name: /Synthetic Empty/ })).not.toBeInTheDocument();
 
   expect(await screen.findByText("Collection: Synthetic First")).toBeVisible();
   expect(document.title).toBe("Synthetic First — Explore — Exoverse");
@@ -113,7 +115,7 @@ it("loads another collection when its filter is chosen, never showing the previo
   const user = open("/explore");
   await screen.findByRole("link", { name: "All 1" });
 
-  await user.click(await screen.findByRole("link", { name: "Synthetic Single" }));
+  await user.click(await screen.findByRole("link", { name: "Synthetic Single, 1 published topic" }));
 
   expect(mainStatus()).toHaveTextContent("Loading topics…");
   expect(screen.queryByRole("link", { name: "All 1" })).not.toBeInTheDocument();
@@ -227,7 +229,7 @@ it("makes no request for a malformed collection or page in the URL", async () =>
   topics(() => pageOf([]));
   open("/explore?category=Not_A_Slug");
   expect(screen.getByRole("heading", { level: 2, name: "Collection not found" })).toBeVisible();
-  await screen.findByRole("link", { name: "Synthetic First" });
+  await screen.findByRole("link", { name: "Synthetic First, 45 published topics" });
   expect(requests).toHaveLength(0);
 });
 
@@ -236,7 +238,7 @@ it("shows Page not found for a malformed page number, linking to the first page"
   open("/explore?category=syn-first&page=abc");
   expect(screen.getByRole("heading", { level: 2, name: "Page not found" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/explore?category=syn-first");
-  await screen.findByRole("link", { name: "Synthetic First" });
+  await screen.findByRole("link", { name: "Synthetic First, 45 published topics" });
   expect(requests).toHaveLength(0);
 });
 
@@ -257,6 +259,7 @@ it("still lists topics when the collections cannot be loaded, offering a retry f
   const filters = screen.getByRole("navigation", { name: "Collections" });
   expect(await within(filters).findByRole("alert")).toHaveTextContent("The collections couldn’t be loaded.");
   expect(within(filters).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
+  expect(within(filters).getAllByRole("link").map(link => link.textContent)).toEqual(["All"]);
 });
 
 // ---- the evidence filter ----------------------------------------------------------------------
@@ -395,7 +398,8 @@ it("makes no request for an unknown evidence label and offers the way back with 
   expect(screen.getByRole("link", { name: "Show topics with any evidence label" })).toHaveAttribute("href", "/explore?category=syn-first");
   expect(document.title).toBe("Unknown evidence label — Exoverse");
   for (const link of within(evidenceFilter()).getAllByRole("link")) expect(link).not.toHaveAttribute("aria-current");
-  await screen.findByRole("link", { name: "Synthetic First" });
+  // An unknown label filters nothing, so the collections keep their counts.
+  await screen.findByRole("link", { name: "Synthetic First, 45 published topics" });
   expect(requests).toHaveLength(0);
 });
 
@@ -404,4 +408,57 @@ it("keeps the evidence label in the first-page link of Page not found", async ()
   open("/explore?evidence=HYPOTHESIS&page=9");
   expect(await screen.findByRole("heading", { level: 2, name: "Page not found" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/explore?evidence=HYPOTHESIS");
+});
+
+// ---- the collection counts --------------------------------------------------------------------
+
+const collectionFilter = () => screen.getByRole("navigation", { name: "Collections" });
+
+it("shows each collection's published-topic count from the server, but none for All or an empty collection", async () => {
+  topics(() => pageOf([]));
+  open("/explore");
+
+  const first = await within(collectionFilter()).findByRole("link", { name: "Synthetic First, 45 published topics" });
+  // The digit is what is seen; the spoken count comes from the screen-reader text instead.
+  expect(within(first).getByText("45")).toHaveAttribute("aria-hidden", "true");
+  expect(within(first).getByText(", 45 published topics")).toHaveClass("sr-only");
+  const single = within(collectionFilter()).getByRole("link", { name: "Synthetic Single, 1 published topic" });
+  expect(within(single).getByText("1")).toHaveAttribute("aria-hidden", "true");
+
+  const all = within(collectionFilter()).getByRole("link", { name: "All" });
+  expect(all).toHaveTextContent(/^All$/);
+  expect(within(collectionFilter()).queryByRole("link", { name: /Synthetic Empty/ })).not.toBeInTheDocument();
+  expect(within(collectionFilter()).queryByText("0")).not.toBeInTheDocument();
+});
+
+it("hides the counts while an evidence label is chosen, and shows them again for Any evidence", async () => {
+  topics(() => pageOf([]));
+  const user = open("/explore?evidence=OBSERVED");
+
+  const first = await within(collectionFilter()).findByRole("link", { name: "Synthetic First" });
+  expect(within(collectionFilter()).getByRole("link", { name: "Synthetic Single" })).toBeVisible();
+  for (const link of within(collectionFilter()).getAllByRole("link")) expect(link.textContent).not.toMatch(/\d|published/);
+  expect(first).toHaveTextContent(/^Synthetic First$/);
+
+  await user.click(within(evidenceFilter()).getByRole("link", { name: "Any evidence" }));
+  expect(await within(collectionFilter()).findByRole("link", { name: "Synthetic First, 45 published topics" })).toBeVisible();
+
+  await user.click(within(evidenceFilter()).getByRole("link", { name: "Hypothesis" }));
+  expect(await within(collectionFilter()).findByRole("link", { name: "Synthetic First" })).toBeVisible();
+  expect(within(collectionFilter()).queryByText("45")).not.toBeInTheDocument();
+});
+
+it("shows no counts while the collections are loading", async () => {
+  let release!: () => void;
+  const loaded = new Promise<void>(resolve => { release = resolve; });
+  server.use(http.get("*/api/v1/categories", async () => { await loaded; return HttpResponse.json(categories); }));
+  topics(() => pageOf(worlds("Synthetic", 1)));
+  open("/explore");
+
+  await screen.findByRole("link", { name: "Synthetic 1" });
+  expect(within(collectionFilter()).getAllByRole("link").map(link => link.textContent)).toEqual(["All"]);
+  expect(within(collectionFilter()).queryByText(/\d/)).not.toBeInTheDocument();
+
+  release();
+  expect(await within(collectionFilter()).findByRole("link", { name: "Synthetic First, 45 published topics" })).toBeVisible();
 });
