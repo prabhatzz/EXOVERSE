@@ -16,3 +16,11 @@ export function listTopics(category: string | null, evidence: EvidenceLabel | nu
   if (evidence !== null) params.evidence = evidence;
   return apiGet<TopicSearchPage>("/topics", params, signal);
 }
+
+/**
+ * GET /api/v1/topics/search: published topics matching `q` (trimmed, 2 to 80 characters), best match first,
+ * a page of the same size as the list. `page` is 0-based. The API has no collection or label filter here.
+ */
+export function searchTopicPage(q: string, page: number, signal?: AbortSignal): Promise<TopicSearchPage> {
+  return apiGet<TopicSearchPage>("/topics/search", { q, page, size: EXPLORE_PAGE_SIZE }, signal);
+}

@@ -3,9 +3,10 @@ import { Link, useSearchParams } from "react-router";
 import { useCategories } from "../features/categories/hooks";
 import { CollectionFilter } from "../features/explore/components/CollectionFilter";
 import { EvidenceFilter } from "../features/explore/components/EvidenceFilter";
+import { ExploreSearch } from "../features/explore/components/ExploreSearch";
 import { TopicCard } from "../features/explore/components/TopicCard";
-import { useTopicList } from "../features/explore/hooks";
-import { exploreHref, readExploreParams } from "../features/explore/url";
+import { useTopicList, useTopicSearchPage } from "../features/explore/hooks";
+import { exploreHref, readExploreParams, searchHref } from "../features/explore/url";
 import { EVIDENCE_LABEL_TEXT } from "../lib/scientificLabels";
 
 function NotFound({ heading, text, link, linkText }: { heading: string; text: string; link: string; linkText: string }) {
@@ -17,14 +18,20 @@ function NotFound({ heading, text, link, linkText }: { heading: string; text: st
 }
 
 /**
- * M4 Explore page: the published topics, optionally in one collection and with one evidence label, a page
- * at a time. Everything it shows is in the URL (`?category=<slug>&evidence=<LABEL>&page=<n>`), so a
- * filtered page can be linked to, survives a reload, and Back works.
+ * M4 Explore page: the published topics, optionally in one collection and with one evidence label, or the
+ * ones matching a search, a page at a time. Everything it shows is in the URL
+ * (`?category=<slug>&evidence=<LABEL>&page=<n>`, or `?q=<terms>&page=<n>`), so a filtered page or a search
+ * can be linked to, survives a reload, and Back works. While it searches, the filters are off: the search
+ * API has no collection or evidence filter.
  */
 export function ExplorePage() {
   const [searchParams] = useSearchParams();
-  const { category, evidence, page, invalid } = readExploreParams(searchParams);
-  const { query, categoryNotFound } = useTopicList(category, evidence, page, invalid === null);
+  const { category, evidence, q, page, invalid } = readExploreParams(searchParams);
+  const searching = q !== null;
+  const list = useTopicList(category, evidence, page, invalid === null && !searching);
+  const results = useTopicSearchPage(q, page, invalid === null && searching);
+  const query = searching ? results : list.query;
+  const categoryNotFound = !searching && list.categoryNotFound;
   const categories = useCategories();
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -41,10 +48,15 @@ export function ExplorePage() {
   const evidenceUnknown = invalid === "evidence";
   const evidenceText = evidence === null ? null : EVIDENCE_LABEL_TEXT[evidence];
   const filterNames = [collectionName, evidenceText].filter(name => name !== null).join(" · ");
+  const pageHref = (target: number) => q !== null ? searchHref(q, target) : exploreHref({ category, evidence, page: target });
 
-  let title = filterNames ? `${filterNames} — Explore — Exoverse` : "Explore — Exoverse";
+  let title = searching ? `Search: ${q} — Explore — Exoverse` : filterNames ? `${filterNames} — Explore — Exoverse` : "Explore — Exoverse";
   let body;
-  if (collectionMissing) {
+  if (invalid === "q") {
+    title = "Invalid search — Exoverse";
+    body = <NotFound heading="Invalid search" text="Search terms need 2 to 80 characters, not counting spaces at either end."
+      link="/explore" linkText="Browse all topics" />;
+  } else if (collectionMissing) {
     title = "Collection not found — Exoverse";
     body = <NotFound heading="Collection not found" text="There’s no collection at this address."
       link="/explore" linkText="Browse all topics" />;
@@ -56,7 +68,7 @@ export function ExplorePage() {
   } else if (pageMissing) {
     title = "Page not found — Explore — Exoverse";
     body = <NotFound heading="Page not found" text="This page of results doesn’t exist."
-      link={exploreHref({ category, evidence, page: 1 })} linkText="Go to the first page" />;
+      link={pageHref(1)} linkText="Go to the first page" />;
   } else if (data === undefined && query.isError) {
     body = <div role="alert" className="mt-8">
       <p>The topics couldn’t be loaded.</p>
@@ -66,7 +78,7 @@ export function ExplorePage() {
     body = <p role="status" className="mt-8 text-mist">Loading topics…</p>;
   } else if (data.items.length === 0) {
     body = <p className="mt-8 text-mist">
-      {evidenceText !== null
+      {searching ? `No published topics match “${q}”.` : evidenceText !== null
         ? `No published topics ${category === null ? "" : "in this collection "}are labelled ${evidenceText} yet.`
         : category === null ? "No topics are published yet." : "No published topics in this collection yet."}
     </p>;
@@ -78,10 +90,10 @@ export function ExplorePage() {
         {data.items.map(topic => <TopicCard key={topic.slug} topic={topic} />)}
       </ul>
       {data.totalPages > 1 && <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center gap-6">
-        {shownPage > 1 && <Link to={exploreHref({ category, evidence, page: shownPage - 1 })} rel="prev"
+        {shownPage > 1 && <Link to={pageHref(shownPage - 1)} rel="prev"
           className="inline-flex min-h-11 items-center text-ice underline">Previous page</Link>}
         <p className="font-mono text-sm text-mist">Page {shownPage} of {data.totalPages}</p>
-        {shownPage < data.totalPages && <Link to={exploreHref({ category, evidence, page: shownPage + 1 })} rel="next"
+        {shownPage < data.totalPages && <Link to={pageHref(shownPage + 1)} rel="next"
           className="inline-flex min-h-11 items-center text-ice underline">Next page</Link>}
       </nav>}
     </>;
@@ -91,11 +103,13 @@ export function ExplorePage() {
     <title>{title}</title>
     <h1 id="explore-page-title" ref={heading} tabIndex={-1} className="text-4xl font-semibold">Explore</h1>
     <p className="mt-2 text-mist">
-      {category === null || collectionMissing ? "All published topics" : `Collection: ${collectionName ?? category}`}
+      {searching ? `Search: “${q}”` : category === null || collectionMissing ? "All published topics" : `Collection: ${collectionName ?? category}`}
       {evidenceText !== null && ` · Evidence: ${evidenceText}`}
     </p>
-    <CollectionFilter active={collectionMissing ? undefined : category} evidence={evidence} />
-    <EvidenceFilter category={collectionMissing ? null : category} active={evidenceUnknown ? undefined : evidence} />
+    <ExploreSearch q={q} />
+    {searching && <p className="mt-4 text-sm text-mist">The collection and evidence filters are off while you search. Clear the search to use them.</p>}
+    <CollectionFilter active={searching || collectionMissing ? undefined : category} evidence={evidence} disabled={searching} />
+    <EvidenceFilter category={collectionMissing ? null : category} active={searching || evidenceUnknown ? undefined : evidence} disabled={searching} />
     {body}
   </section>;
 }

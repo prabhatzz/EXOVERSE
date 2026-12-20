@@ -462,3 +462,226 @@ it("shows no counts while the collections are loading", async () => {
   release();
   expect(await within(collectionFilter()).findByRole("link", { name: "Synthetic First, 45 published topics" })).toBeVisible();
 });
+
+// ---- search -----------------------------------------------------------------------------------
+
+let searches: URL[];
+/** Replies with `respond(url)` for every search request, after `delayMs`, recording each request. */
+function searchResults(respond: (url: URL) => Response | TopicSearchPage, delayMs = 0) {
+  searches = [];
+  server.use(http.get("*/api/v1/topics/search", async ({ request }) => {
+    const url = new URL(request.url);
+    searches.push(url);
+    if (delayMs) await delay(delayMs);
+    const reply = respond(url);
+    return reply instanceof Response ? reply : HttpResponse.json(reply);
+  }));
+}
+
+const searchBox = () => screen.getByRole("searchbox", { name: "Search all topics" });
+/** Every link in both filters, as [name, href, aria-disabled]. */
+const filterLinks = () => [collectionFilter(), evidenceFilter()].flatMap(nav => within(nav).getAllByRole("link"))
+  .map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-disabled")]);
+
+it("searches all topics with the trimmed terms in the URL, asking the search API for 20, with the filters off", async () => {
+  topics(() => pageOf(worlds("Listed", 1)));
+  searchResults(() => pageOf(worlds("Found", 2)));
+  const user = open("/explore?category=syn-first&evidence=OBSERVED");
+  await screen.findByRole("link", { name: "Listed 1" });
+  expect(within(collectionFilter()).getByRole("link", { name: "Synthetic First" })).toHaveAttribute("aria-current", "true");
+
+  await user.type(searchBox(), "  red planet  ");
+  await user.click(screen.getByRole("button", { name: "Search" }));
+
+  expect(location(user.router)).toBe("/explore?q=red+planet");
+  expect(await screen.findByRole("link", { name: "Found 1" })).toBeVisible();
+  expect(cardNames()).toEqual(["Found 1", "Found 2"]);
+  expect(searches.map(params)).toEqual([{ q: "red planet", page: "0", size: "20" }]);
+  expect(screen.getByText("Search: “red planet”")).toBeVisible();
+  expect(document.title).toBe("Search: red planet — Explore — Exoverse");
+  expect(searchBox()).toHaveValue("red planet");
+  expect(screen.getByRole("heading", { level: 1, name: "Explore" })).toHaveFocus();
+
+  // Every filter is shown but off: no target, announced as unavailable, none marked current.
+  expect(screen.getByText("The collection and evidence filters are off while you search. Clear the search to use them.")).toBeVisible();
+  const links = filterLinks();
+  expect(links.length).toBe(9); // All, two collections, Any evidence and five labels
+  for (const [, href, disabled] of links) {
+    expect(href).toBeNull();
+    expect(disabled).toBe("true");
+  }
+  for (const nav of [collectionFilter(), evidenceFilter()]) {
+    for (const link of within(nav).getAllByRole("link")) expect(link).not.toHaveAttribute("aria-current");
+  }
+  expect(screen.getByRole("link", { name: "Clear search" })).toHaveAttribute("href", "/explore");
+});
+
+it("searches with Enter too, and ignores a collection or label beside the terms in the URL", async () => {
+  topics(() => pageOf(worlds("Listed", 1)));
+  searchResults(() => pageOf(worlds("Found", 1)));
+  const user = open("/explore");
+  await screen.findByRole("link", { name: "Listed 1" });
+  await user.type(searchBox(), "mars{Enter}");
+  expect(location(user.router)).toBe("/explore?q=mars");
+  expect(await screen.findByRole("link", { name: "Found 1" })).toBeVisible();
+
+  requests = [];
+  searchResults(() => pageOf(worlds("Again", 1)));
+  await user.router.navigate("/explore?q=venus&category=syn-first&evidence=HYPOTHESIS");
+  expect(await screen.findByRole("link", { name: "Again 1" })).toBeVisible();
+  expect(searches.map(params)).toEqual([{ q: "venus", page: "0", size: "20" }]);
+  expect(requests).toHaveLength(0); // no list request with the collection or label
+  expect(screen.getByText("Search: “venus”")).toBeVisible();
+  expect(filterLinks().every(([, href]) => href === null)).toBe(true);
+});
+
+it("pages through search results with the terms kept, keeping the current page on screen while the next loads", async () => {
+  searchResults(url => {
+    const page = Number(url.searchParams.get("page"));
+    return pageOf(worlds(`Hit${page + 1}`, page === 0 ? 20 : 5), page, 25);
+  }, 30);
+  const user = open("/explore?q=fixture");
+  await screen.findByRole("link", { name: "Hit1 1" });
+
+  let pagination = screen.getByRole("navigation", { name: "Pagination" });
+  expect(pagination).toHaveTextContent("Page 1 of 2");
+  expect(within(pagination).getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/explore?q=fixture&page=2");
+  await user.click(within(pagination).getByRole("link", { name: "Next page" }));
+
+  expect(screen.getByRole("list", { name: "Topics", busy: true })).toHaveTextContent("Hit1 1");
+  expect(await screen.findByRole("link", { name: "Hit2 1" })).toBeVisible();
+  expect(cardNames()).toHaveLength(5);
+  expect(searches.map(params)).toEqual([{ q: "fixture", page: "0", size: "20" }, { q: "fixture", page: "1", size: "20" }]);
+  pagination = screen.getByRole("navigation", { name: "Pagination" });
+  expect(pagination).toHaveTextContent("Page 2 of 2");
+  expect(within(pagination).getByRole("link", { name: "Previous page" })).toHaveAttribute("href", "/explore?q=fixture");
+  expect(within(pagination).queryByRole("link", { name: "Next page" })).not.toBeInTheDocument();
+  expect(searchBox()).toHaveValue("fixture");
+});
+
+it("never shows the previous search's results while a new search loads", async () => {
+  searchResults(url => pageOf(worlds(url.searchParams.get("q") === "mars" ? "Mars" : "Venus", 1)), 30);
+  const user = open("/explore?q=mars");
+  await screen.findByRole("link", { name: "Mars 1" });
+
+  await user.clear(searchBox());
+  await user.type(searchBox(), "venus{Enter}");
+  expect(mainStatus()).toHaveTextContent("Loading topics…");
+  expect(screen.queryByRole("link", { name: "Mars 1" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Venus 1" })).toBeVisible();
+});
+
+it("opens a later page of a search from the URL, and shows Page not found past the last one", async () => {
+  searchResults(url => {
+    const page = Number(url.searchParams.get("page"));
+    return page === 1 ? pageOf(worlds("Second", 5), 1, 25) : pageOf([], page, 25);
+  });
+  const user = open("/explore?q=fixture&page=2");
+  expect(await screen.findByRole("link", { name: "Second 1" })).toBeVisible();
+  expect(searches.map(params)).toEqual([{ q: "fixture", page: "1", size: "20" }]);
+
+  await user.router.navigate("/explore?q=fixture&page=9");
+  expect(await screen.findByRole("heading", { level: 2, name: "Page not found" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/explore?q=fixture");
+});
+
+it("says so when nothing matches", async () => {
+  searchResults(() => pageOf([]));
+  open("/explore?q=zzz");
+  expect(await screen.findByText("No published topics match “zzz”.")).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Topics" })).not.toBeInTheDocument();
+});
+
+it("goes Back to the filtered list and Forward to the search, with the box following the URL", async () => {
+  topics(() => pageOf(worlds("Listed", 1)));
+  searchResults(() => pageOf(worlds("Found", 1)));
+  const user = open("/explore?category=syn-first");
+  await screen.findByRole("link", { name: "Listed 1" });
+  await user.type(searchBox(), "mars{Enter}");
+  await screen.findByRole("link", { name: "Found 1" });
+
+  await user.router.navigate(-1);
+  expect(location(user.router)).toBe("/explore?category=syn-first");
+  expect(await screen.findByRole("link", { name: "Listed 1" })).toBeVisible();
+  expect(searchBox()).toHaveValue("");
+  expect(screen.queryByRole("link", { name: "Clear search" })).not.toBeInTheDocument();
+  expect(within(collectionFilter()).getByRole("link", { name: "Synthetic First, 45 published topics" })).toHaveAttribute("aria-current", "true");
+  expect(within(collectionFilter()).getByRole("link", { name: "All" })).toHaveAttribute("href", "/explore");
+
+  await user.router.navigate(1);
+  expect(location(user.router)).toBe("/explore?q=mars");
+  expect(await screen.findByRole("link", { name: "Found 1" })).toBeVisible();
+  expect(searchBox()).toHaveValue("mars");
+  expect(searches).toHaveLength(1); // the cached result, not a new request
+});
+
+it("clears the search with its link or an empty box, back to all topics with the filters on", async () => {
+  topics(() => pageOf(worlds("Listed", 1)));
+  searchResults(() => pageOf(worlds("Found", 1)));
+  const user = open("/explore?q=mars");
+  await screen.findByRole("link", { name: "Found 1" });
+
+  await user.click(screen.getByRole("link", { name: "Clear search" }));
+  expect(location(user.router)).toBe("/explore");
+  expect(await screen.findByRole("link", { name: "Listed 1" })).toBeVisible();
+  expect(searchBox()).toHaveValue("");
+  expect(within(collectionFilter()).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
+  expect(screen.queryByText(/filters are off/)).not.toBeInTheDocument();
+
+  await user.router.navigate("/explore?q=mars");
+  await screen.findByRole("link", { name: "Found 1" });
+  await user.clear(searchBox());
+  await user.type(searchBox(), "   {Enter}");
+  expect(location(user.router)).toBe("/explore");
+  expect(await screen.findByRole("link", { name: "Listed 1" })).toBeVisible();
+});
+
+it("does nothing for an empty box while browsing, and adds no history entry for the search already shown", async () => {
+  topics(() => pageOf(worlds("Listed", 1)));
+  searchResults(() => pageOf(worlds("Found", 1)));
+  const user = open("/explore?category=syn-first");
+  await screen.findByRole("link", { name: "Listed 1" });
+
+  await user.click(screen.getByRole("button", { name: "Search" }));
+  expect(location(user.router)).toBe("/explore?category=syn-first");
+  expect(searches).toHaveLength(0);
+
+  await user.type(searchBox(), "mars{Enter}");
+  await screen.findByRole("link", { name: "Found 1" });
+  expect(user.router.state.historyAction).toBe("PUSH");
+  await user.click(screen.getByRole("button", { name: "Search" }));
+  expect(user.router.state.historyAction).toBe("REPLACE");
+  await user.router.navigate(-1);
+  expect(location(user.router)).toBe("/explore?category=syn-first");
+});
+
+it("makes no request for search terms outside 2 to 80 characters, explaining why", async () => {
+  topics(() => pageOf([]));
+  searchResults(() => pageOf([]));
+  const user = open("/explore?q=a");
+  expect(screen.getByRole("heading", { level: 2, name: "Invalid search" })).toBeVisible();
+  expect(screen.getByText("Search terms need 2 to 80 characters, not counting spaces at either end.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Browse all topics" })).toHaveAttribute("href", "/explore");
+  expect(document.title).toBe("Invalid search — Exoverse");
+  expect(searchBox()).toHaveValue("a");
+
+  await user.router.navigate(`/explore?q=${"a".repeat(81)}`);
+  expect(screen.getByRole("heading", { level: 2, name: "Invalid search" })).toBeVisible();
+  await screen.findByRole("link", { name: "Synthetic First, 45 published topics" }); // the collections have loaded
+  expect(searches).toHaveLength(0);
+  expect(requests).toHaveLength(0);
+});
+
+it("announces a search that is loading, then shows an error with a working retry", async () => {
+  let failing = true;
+  searchResults(() => failing ? problemResponse(503, "about:blank", "Service Unavailable") : pageOf(worlds("Retried", 1)));
+  const user = open("/explore?q=mars");
+
+  expect(mainStatus()).toHaveTextContent("Loading topics…");
+  const alert = await within(screen.getByRole("main")).findByRole("alert");
+  expect(alert).toHaveTextContent("The topics couldn’t be loaded.");
+  failing = false;
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("link", { name: "Retried 1" })).toBeVisible();
+});
