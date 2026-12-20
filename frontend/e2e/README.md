@@ -18,6 +18,12 @@ first start; Flyway migrates it. A setup step then replaces its rows with a smal
 
 Overrides: `EXOVERSE_MYSQL_CONTAINER`, `MYSQL_ROOT_PASSWORD` and `MYSQL_PORT` (defaults from the Compose file).
 
+## Against a running application
+
+With `E2E_BASE_URL` set, Playwright starts no server and tests the application at that URL, for example the
+Nginx image. That application's API must use the `exoverse_e2e` database (the setup step replaces its rows),
+and `EXOVERSE_MYSQL_CONTAINER` must name its MySQL container. CI's Docker job runs the journeys this way.
+
 ## In CI
 
 `.github/workflows/e2e.yml` runs these tests on every pull request to `develop` and every push to `develop`;
@@ -26,3 +32,8 @@ service, compiles the backend, installs Chromium, and runs `npm run e2e`. GitHub
 Playwright starts its own servers as above and never reuses one, `test.only` fails the run, the backend's
 log appears in the job output, and an HTML report is written. When the job fails, the report is uploaded as
 the `playwright-report` artifact (kept for 7 days); unzip it and run `npx playwright show-report <folder>`.
+
+A second job in the same workflow, `full-stack-journeys`, builds the production images, starts MySQL, the API
+and Nginx with Compose (`up --wait` returns once all three healthchecks pass), and runs the same journeys
+against Nginx on port 8081 with `E2E_BASE_URL`. On failure it uploads the report and the containers' logs as
+the `full-stack-report` artifact, and it always stops the stack.

@@ -1,5 +1,8 @@
-# Runs the Playwright journeys in frontend/e2e against the real stack: MySQL from the Compose file, and
-# Spring Boot and Vite started by Playwright exactly as on a developer machine (see frontend/e2e/README.md).
+# Runs the Playwright journeys in frontend/e2e twice, in two parallel jobs (see frontend/e2e/README.md):
+#   e2e-journeys         MySQL from the Compose file, and Spring Boot and Vite started by Playwright exactly
+#                        as on a developer machine.
+#   full-stack-journeys  the production images (MySQL, the API and Nginx) started by Compose, the way the
+#                        application is shipped.
 # Technical Blueprint v0.3 puts the Playwright journey in CI at M3; the owner moved this forward from M8
 # on 20 December 2026 (decision AD-3).
 
@@ -81,3 +84,82 @@ jobs:
           name: playwright-report
           path: frontend/playwright-report/
           retention-days: 7
+
+  full-stack-journeys:
+    name: Run Journeys on the Docker Stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      # Every docker compose command below uses the production files (no development override).
+      COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml
+      # Its own project name, so its volume is exoverse-ci_exoverse_mysql_data: the `down --volumes` at the
+      # end can never remove a development database (docker_exoverse_mysql_data) if these steps are replayed
+      # on a developer machine.
+      COMPOSE_PROJECT_NAME: exoverse-ci
+      # A fresh volume creates this database for the Compose MySQL user, and the API uses it. The journeys'
+      # setup step replaces the rows of exoverse_e2e only (frontend/e2e/db.ts).
+      MYSQL_DATABASE: exoverse_e2e
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the production images
+        working-directory: infrastructure/docker
+        run: docker compose build
+
+      # --wait returns once every service's healthcheck passes: MySQL answers, the API's /actuator/health
+      # is UP (which includes its MySQL connection), and Nginx serves the page. It fails the step if any
+      # service is unhealthy or exits.
+      - name: Start the stack and wait until it is healthy
+        working-directory: infrastructure/docker
+        run: docker compose up --detach --wait --wait-timeout 300
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install the Chromium browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      # E2E_BASE_URL points Playwright at the running Nginx container, so it starts no server of its own.
+      - name: Run the end-to-end journeys against Nginx
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8081
+        run: npm run e2e
+
+      - name: Collect the stack's logs
+        if: failure()
+        working-directory: infrastructure/docker
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --timestamps > "$GITHUB_WORKSPACE/compose-logs.txt"
+          tail -n 200 "$GITHUB_WORKSPACE/compose-logs.txt"
+
+      - name: Upload the Playwright report and the stack's logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-stack-report
+          path: |
+            frontend/playwright-report/
+            compose-logs.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The runner is discarded after the job; this still stops the containers and removes the job's own
+      # network and volume, so nothing outlives a re-run on a self-hosted runner either.
+      - name: Stop the stack
+        if: always()
+        working-directory: infrastructure/docker
+        run: docker compose down --volumes --remove-orphans
