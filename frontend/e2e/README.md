@@ -1,9 +1,21 @@
 # End-to-end tests (Playwright)
 
-Two journey tests against the real backend and MySQL:
+Tests against the real backend and MySQL. The journeys (`journey.spec.ts`):
 
 - Home → Search → Topic page: the M3 exit gate's end-to-end test, which also covers the M4 homepage.
 - Home → a collection card → that collection on the Explore page → Topic page (M4).
+- Topic → a related topic's own connections → the next topic (M4).
+- Explore filtered by evidence label and collection, through the second page and a reload (M4).
+
+The topic page's 3D view (`experience.spec.ts`, F3.6):
+
+- Launch draws the scene in a real WebGL 2 context. Three.js, the scene chunk and the experience request
+  load only after Launch. The view controls work, and Close returns focus to Launch.
+- Without WebGL 2, and with reduced motion preferred, Launch shows the static illustration, and nothing of
+  the scene is requested.
+
+Headless Chromium provides WebGL 2 through SwiftShader, its software renderer, so these tests need no GPU.
+That was checked on Windows and in Playwright's Ubuntu 24.04 image.
 
 ## Run locally
 

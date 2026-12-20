@@ -1,6 +1,6 @@
 # Exoverse — Project Status and Decision Log
 
-**Updated:** 20 December 2026, third update (reconciliation after PR #46). This version replaces the second update of 20 December 2026 (documentation consolidation, merged through PR #45), which replaced the first version of 20 December 2026; the 15 December 2026 version is kept unchanged in `stash@{0}`. Section 7 lists what changed. This is the single status page and the one consolidated list of open decisions. It is an index, not a source of truth: decisions stay recorded where they already live (listed below), and this file points to them rather than repeating them. Statuses were checked against the Git history on 20 December 2026.
+**Updated:** 21 December 2026, fourth update (one M6 prerequisite recorded in section 6). This version replaces the third update of 20 December 2026 (reconciliation after PR #46), which replaced the second update of 20 December 2026 (documentation consolidation, merged through PR #45), which replaced the first version of 20 December 2026; the 15 December 2026 version is kept unchanged in `stash@{0}`. Section 7 lists what changed. This is the single status page and the one consolidated list of open decisions. It is an index, not a source of truth: decisions stay recorded where they already live (listed below), and this file points to them rather than repeating them. Statuses were checked against the Git history on 20 December 2026.
 
 ## 1. Where decisions are recorded
 
@@ -68,11 +68,15 @@ Only items that need an owner decision are listed. Each has a "needed by" point;
 
 - **M4:** functional homepage skeleton (VIS-C11; merged), Explore with collection and evidence filters (merged), categories, graph, curation checklist, first ten topics.
 - **M6 (Release 1):** Planet Viewer and Black Hole Visualization with the observatory chrome (VIS-C3).
+  - **Prerequisite (recorded 21 December 2026 at the owner's instruction):** `frontend/src/features/experience/components/ExperienceLauncher.tsx` sets the Planet Viewer's visual class in the frontend, and the two parts of the caption disagree: "◐ Scientific visualization · Illustrative visualization. Shape only; …". Classifications must come from the backend. This is resolved only through the approved backend `scene_class` and `scene_caption` (specification §18, Classification row; Blueprint v0.4 section 9.3 and Q19), when the relevant M6 work is authorized. No frontend workaround is made before then, and the end-to-end test of the viewer (`frontend/e2e/experience.spec.ts`) does not assert the class.
 - **M7:** cinematic homepage, final astronaut artwork, choreography, polish.
 - **Release 2 (M9 to M18):** Exoplanet Finder (M12, v2 in M14), Mars Terrain (M15), Spacecraft Anomaly (M16); the wormhole illustrative prototype (M18, approved 20 December 2026; experience type not approved).
 - **Later:** multiverse simulator, branching timeline / What If, Asterion, Propulsion Lab.
 
 ## 7. Changes
+
+**Fourth update, 21 December 2026:**
+- **Section 6:** the M6 entry records the frontend-set, inconsistent visual class of the Planet Viewer (`ExperienceLauncher.tsx`) as a prerequisite, to be resolved by the backend `scene_class` in M6. Nothing else changed; the statuses were not re-checked.
 
 **Third update, 20 December 2026 (reconciliation after PR #46):**
 - **Section 1:** dated notes on the AD-3 and M1 option (a) entries record that PR #46 merged; the decisions themselves are unchanged. The M1 exit check's location is corrected to Blueprint v0.3 §11. AD-3 is recorded as Blueprint v0.4 D29, and the architecture-decisions row now reads D1 to D29.
