@@ -6,6 +6,8 @@ import { e2eJdbcUrl, rootPassword } from "./e2e/db";
  * End-to-end tests against the real stack: Spring Boot on port 18080 with its own `exoverse_e2e`
  * database, and Vite on port 5174 proxying /api to it. The ports differ from the development servers
  * (8080, 5173), so both can run at once. Requires the local MySQL container; see e2e/README.md.
+ * CI (.github/workflows/e2e.yml) runs this same configuration with CI=true: no server is reused, and an
+ * HTML report is written for the job to upload when it fails.
  */
 const BACKEND_PORT = 18080;
 const FRONTEND_PORT = 5174;
@@ -17,7 +19,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   workers: 1,
-  reporter: "list",
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${FRONTEND_PORT}`,
     trace: "retain-on-failure",
@@ -39,6 +41,8 @@ export default defineConfig({
       },
       timeout: 240_000,
       reuseExistingServer: !process.env.CI,
+      // In CI the backend's log goes to the job output, so a failed start can be diagnosed there.
+      stdout: process.env.CI ? "pipe" : "ignore",
     },
     {
       // --bypass-lock: Vite allows one dev server per project; this one runs beside your own on 5173.
