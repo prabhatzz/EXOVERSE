@@ -14,9 +14,15 @@ import { runSql } from "./db";
  * so the filtered list runs to a second page of 20, plus a HYPOTHESIS draft that must never be listed and
  * one HYPOTHESIS "outlier" in the connections collection that the collection filter must remove. Their
  * names and hooks follow the same rule as above.
+ *
+ * Experience journey: one published PLANET_VIEWER experience (the only approved type) on the synthetic
+ * World. Its title and description say it is a fixture; the viewer itself shows a plain sphere and uses
+ * no data from the row.
  */
 setup("load the synthetic journey fixture", () => {
   runSql(`
+    DELETE FROM experience_topic;
+    DELETE FROM experience;
     DELETE FROM topic_relationship;
     DELETE FROM relationship_type;
     DELETE FROM topic;
@@ -68,5 +74,11 @@ setup("load the synthetic journey fixture", () => {
       JOIN topic b ON b.slug = edge.b_slug
       JOIN relationship_type rt ON rt.code = 'E2E_SYNTHETIC'
       JOIN source s ON s.url = 'https://example.invalid/e2e-source';
+    INSERT INTO experience (slug, title, experience_type, evidence_label, description, publication_status) VALUES
+      ('e2e-synthetic-planet-viewer', 'Synthetic E2E Planet Viewer', 'PLANET_VIEWER', 'THEORETICAL',
+       'A synthetic experience for the end-to-end test; not real content.', 'PUBLISHED');
+    INSERT INTO experience_topic (experience_id, topic_id)
+      SELECT e.id, t.id FROM experience e, topic t
+      WHERE e.slug = 'e2e-synthetic-planet-viewer' AND t.slug = 'e2e-synthetic-world';
   `);
 });
