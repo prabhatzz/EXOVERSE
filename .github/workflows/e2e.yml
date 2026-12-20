@@ -1,0 +1,83 @@
+# Runs the Playwright journeys in frontend/e2e against the real stack: MySQL from the Compose file, and
+# Spring Boot and Vite started by Playwright exactly as on a developer machine (see frontend/e2e/README.md).
+# Technical Blueprint v0.3 puts the Playwright journey in CI at M3; the owner moved this forward from M8
+# on 20 December 2026 (decision AD-3).
+
+name: E2E CI
+
+on:
+  pull_request:
+    branches:
+      - develop
+
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-journeys:
+    name: Run End-to-end Journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # --wait returns once the Compose healthcheck passes. The container is named exoverse-mysql, which
+      # frontend/e2e/db.ts uses to load the synthetic fixture.
+      - name: Start MySQL
+        run: docker compose -f infrastructure/docker/docker-compose.yml up --detach --wait mysql
+
+      - name: Make Maven Wrapper executable
+        run: chmod +x backend/mvnw
+
+      # Compiling first keeps Playwright's backend start well inside its 240-second limit, and a compile
+      # error shows in its own step.
+      - name: Compile the backend
+        working-directory: backend
+        run: ./mvnw --batch-mode test-compile
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install the Chromium browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      # GitHub sets CI=true, so Playwright starts fresh servers (it never reuses one), fails on test.only,
+      # and writes an HTML report.
+      - name: Run the end-to-end journeys
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
