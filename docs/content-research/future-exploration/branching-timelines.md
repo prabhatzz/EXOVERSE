@@ -485,4 +485,3 @@ Links come only from **related topics** (sourced relationship edges), and the to
 | 7 | "Travel into the past is a different question. The Wormholes page covers it." | Keep as plain text. It names a page without implying a link | There is no sourced edge from this page to Wormholes (DECISION-REVIEW §2.0a) |
 
 The same changes still apply to the "Explore further" lists and markup of A2 and A3. A1 was rewritten in plain paragraphs because the owner asked for it to be rescoped; that is not an approval of H12.
-
