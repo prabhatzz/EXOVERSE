@@ -13,7 +13,7 @@ export function stubReducedMotion(initial: boolean) {
     addEventListener: (_type: "change", listener: () => void) => listeners.add(listener),
     removeEventListener: (_type: "change", listener: () => void) => listeners.delete(listener),
   };
-  const matchMedia = vi.fn((_query: string) => query);
+  const matchMedia = vi.fn<(mediaQuery: string) => typeof query>(() => query);
   vi.stubGlobal("matchMedia", matchMedia);
   onTestFinished(() => void vi.unstubAllGlobals());
   return {

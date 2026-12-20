@@ -5,7 +5,7 @@ import { delay, http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { expect, it } from "vitest";
 import { routes } from "../app/router";
-import { publishedTopicsLabel } from "../features/categories/components/CategoryCards";
+import { publishedTopicsLabel } from "../features/categories/format";
 import type { CategoriesDto } from "../features/categories/types";
 import { shouldRetry } from "../lib/queryClient";
 import { server } from "../test/msw/server";

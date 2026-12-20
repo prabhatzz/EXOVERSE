@@ -42,6 +42,10 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      # Technical Blueprint v0.3 section 10: ESLint runs after the type check. Warnings fail it too.
+      - name: Lint
+        run: npm run lint
+
       - name: Run tests
         run: npm test
 

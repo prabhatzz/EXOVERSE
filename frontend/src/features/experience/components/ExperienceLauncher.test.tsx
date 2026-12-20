@@ -22,9 +22,10 @@ vi.mock("../scene/PlanetViewerScene", () => {
   return { default: ({ experience }: { experience: ExperienceDetail }) => <p>Mocked scene: {experience.title}</p> };
 });
 
-let lastSceneProps: ExperienceSceneProps | null = null;
+// Records each render's props, so a test can call the callbacks the launcher passed to the scene.
+const fakeSceneRender = vi.fn<(props: ExperienceSceneProps) => void>();
 function FakeScene(props: ExperienceSceneProps) {
-  lastSceneProps = props;
+  fakeSceneRender(props);
   return <>
     <p>Fake scene: {props.experience.title}</p>
     {props.controlsSlot && createPortal(<button type="button">Fake control</button>, props.controlsSlot)}
@@ -348,7 +349,7 @@ it("shows the fallback with Try again when the WebGL context is lost, and rebuil
   await user.click(screen.getByRole("button", { name: "Launch experience" }));
   await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`);
 
-  act(() => lastSceneProps!.onContextLost());
+  act(() => fakeSceneRender.mock.lastCall![0].onContextLost());
 
   expect(within(reserved).getByRole("alert")).toHaveTextContent("The interactive view stopped working.");
   expect(within(reserved).getByRole("img", { name: /illustrative outline/i })).toBeVisible();
