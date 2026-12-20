@@ -28,7 +28,7 @@ All example sentences are illustrative wording. No number in this document is an
 | SRS v2.0 | Requirements, milestone table (section 12) | VERIFIED |
 | Technical Blueprint v0.4 | Architecture, Release 2 milestones, Q17 | VERIFIED. Delta-style: contains no M0 to M8 detail |
 | Technical Blueprint v0.3 | M3 feature cards F3.0 to F3.6, API table, M5 cards, M4 and M6 summaries | **Not in the repository.** I read a copy of the v0.3 `.docx` from the owner's Downloads folder (permission given earlier in this project). It is used here as the inherited baseline only, and every v0.3-derived statement should be re-checked if v0.3 is added to `docs/` |
-| Visual Guide v2.0, Homepage Breakdown v0.2 | Evidence labels, image class, media specs | VERIFIED |
+| Visual Guide v2.0, Homepage Breakdown v0.2 | Evidence labels, visual class, media specs | VERIFIED |
 | `docs/EXOVERSE_PERFORMANCE_AND_SCALABILITY.md` | Performance and media guidance | VERIFIED |
 | NASA fixture and metadata | `backend/src/test/resources/fixtures/nasa/` | VERIFIED. SHA-256 `b717c411…06ec5` matches the metadata file |
 | "Measurement-selection documentation" | Named in the brief | **Does not exist in the repository.** There is no `docs/seed/` folder and no V2 migration. Selection of primaries is therefore still an open task (U1) |
@@ -48,7 +48,7 @@ All example sentences are illustrative wording. No number in this document is an
 
 | # | Finding | Why it matters |
 | --- | --- | --- |
-| C1 | SRS v2 M1 is "Monorepo, React, Spring Boot, MySQL, Compose, Flyway". The repository has the backend, Compose and Flyway, but **no React app**. M1 is complete for the backend only | The brief calls M1 "backend and repository foundation", which matches. The React part of SRS M1 is not done and is not recorded anywhere as deferred |
+| C1 | SRS v2 M1 is "Monorepo, React, Spring Boot, MySQL, Compose, Flyway". The repository has the backend, Compose and Flyway, but **no React app**. M1 is complete for the backend only | The brief calls M1 "backend and repository foundation", which matches. The React part of SRS M1 is not done and is not recorded anywhere as deferred *(Note, 15 December 2026: outdated. The React frontend now exists, with the search, topic and experience features of F3.4 to F3.6. C2 and C4 still hold. C3 has not been re-verified.)* |
 | C2 | v0.3 states container images "exist from M2". The repository has **no Dockerfile**, and CI builds and tests only | Affects M8 planning. No container build is verified |
 | C3 | v0.3 F3.1 acceptance: "200 with the documented JSON for trappist-1e". With no V2 seed, every `GET /api/v1/topics/{slug}` on a migrated database returns **404** | F3.1 is only partly complete (see table) |
 | C4 | v0.3 M3 exit gate: "demoed end to end from a clean `docker compose up` with the network disconnected". Compose has no backend or frontend service | Gate cannot be met yet |
@@ -61,7 +61,7 @@ Status values: **COMPLETE**, **PARTIALLY COMPLETE**, **NOT IMPLEMENTED**, **BLOC
 
 | Item (source) | Status | Existing implementation | Missing | Dependencies | API / DB / test requirements | Recommended next milestone |
 | --- | --- | --- | --- | --- | --- | --- |
-| **M1** Backend and repository foundation (SRS 12) | **COMPLETE** (backend scope) | Maven wrapper, Spring Boot, Flyway, MySQL Compose, CORS, health endpoint, error handler | React app (C1); Dockerfile (C2) | none | n/a | Frontend scaffold belongs with F3.4 |
+| **M1** Backend and repository foundation (SRS 12) | **COMPLETE** (backend scope) | Maven wrapper, Spring Boot, Flyway, MySQL Compose, CORS, health endpoint, error handler | React app (C1; built since, see the C1 note); Dockerfile (C2) | none | n/a | Frontend scaffold belongs with F3.4 |
 | **M2** CI (SRS 12) | **COMPLETE** for backend; **PARTIALLY COMPLETE** against the Blueprint | `mvn verify` on PRs to `develop`; branch policy | Frontend CI; dependency scan; container build; schema/Flyway check is covered by tests only | M1 | Add frontend job when `frontend/` exists | With F3.4 |
 | **F3.0** API lab and fixture | **COMPLETE** | Committed five-row `ps` fixture with request URL, retrieval time (2026-11-27), SHA-256; validator and tests incl. empty, malformed, other-planet cases; no production network path | Seed values "checked against the cited reference by you" (acceptance) is **not done** | M1 | Fixture is read-only | Verification is part of U1 |
 | **F3.1** Core schema and Topic Read API | **PARTIALLY COMPLETE** | V1 (15 tables, named CHECKs, generated `primary_guard`, nullable-ENUM guards); `GET /api/v1/topics/{slug}`; DTOs without entities; 404 and 400 mapping; N+1 proven by statistics tests; source-verification seed rules (`SeedInvariants`) | **V2 seed** (blocked, U1); curated facts (Q17); image class and media fields on `MediaDto`; "what we know/unknown" content; `agreement` is only `SINGLE` or null | F3.0 | V2 seed must satisfy `SeedInvariants`; add `SeedDataTest` | Finish F3.1 by V2 before F3.2 |
@@ -71,12 +71,12 @@ Status values: **COMPLETE**, **PARTIALLY COMPLETE**, **NOT IMPLEMENTED**, **BLOC
 | **M3 exit gate** | **NOT MET** | | F3.2 to F3.6, V2, e2e test, clean Compose demo | | | |
 | **M4** Explore and graph | **NOT IMPLEMENTED** | `category` table exists | `GET /topics` (paged), `GET /categories`, `GET /graph/{slug}?depth&limit`, ten curated topics | M3 | Pagination, max page size, depth and node caps, no DRAFT reachable | M4 |
 | **M5** NASA data integration (F5.0 to F5.8) | **NOT IMPLEMENTED** | Reusable assets only: fixture, `NasaTapResponseValidator`, `MeasurementHash`, `SourceIdentity`, `SeedInvariants` | The six M5 tables (runs, staged records and measurements, review decisions, provider), all adapters, review and publish transaction, scheduling, `GET /topics/{slug}/measurements`, NASA Images adapter | M3, M4; terms-and-limits ADRs (F5.0) | Idempotent re-run, rollback on failure, admin endpoints absent in prod profile | M5 |
-| **Content track** (30 topics) | **NOT IMPLEMENTED** | none | Topics, sources, alt text, image class | M3, M5 | Every published number sourced | Before M7 closes |
-| **Media support** (SRS FR-08, Perf 7) | **PARTIALLY COMPLETE** (schema only) | `media_asset`, `topic_media`, `experience_media`; `image_class` rule; unique `storage_key` | `MediaDto` fields; variants/thumbnails; delivery location before M8 (U9); video image class (C5); credit/attribution field (only `creator` and `license` exist) | M3, M5 (F5.6) | Alt text, licence, credit required before publish | M5 (F5.6), media seeds earlier by hand |
+| **Content track** (30 topics) | **NOT IMPLEMENTED** | none | Topics, sources, alt text, visual class | M3, M5 | Every published number sourced | Before M7 closes |
+| **Media support** (SRS FR-08, Perf 7) | **PARTIALLY COMPLETE** (schema only) | `media_asset`, `topic_media`, `experience_media`; `image_class` rule; unique `storage_key` | `MediaDto` fields; variants/thumbnails; delivery location before M8 (U9); video visual class (C5); credit/attribution field (only `creator` and `license` exist) | M3, M5 (F5.6) | Alt text, licence, credit required before publish | M5 (F5.6), media seeds earlier by hand |
 | **M6** 3D experience (backend half) | **NOT IMPLEMENTED** | none | `GET /experiences`, `GET /experiences/{slug}` | F3.6 | Lazy asset URLs only | M6 |
 | **M7** Polish (backend half) | **NOT IMPLEMENTED** | Health endpoint; error handler | `GET /providers` for the Sources page; error polish | M5 | | M7 |
 | **M8** AWS launch | **NOT IMPLEMENTED** | none | Dockerfile, deploy workflows, staging and production, HTTPS, RDS, S3/CDN, backups, monitoring, load tests, data migration export | M5, M7 | Perf doc section 11 stages | M8 |
-| **Release 2** (M9 to M17) | **NOT IMPLEMENTED** | none (by design) | All | M8 | Out of scope here | Later |
+| **Release 2** (M9 to M18) | **NOT IMPLEMENTED** | none (by design) | All | M8 | Out of scope here | Later |
 | **Q17** Curated facts and API | **BLOCKED / NEEDS A DECISION** | Proposal in section 3 | Owner approval | | Blocks topic-page frontend | Before F3.5 |
 
 ### 1.4 Frontend work, kept separate
@@ -96,7 +96,7 @@ Command, run from the `backend/` directory: `./mvnw -B clean verify`. Result on 
 - Publish only what is backed by a published, reviewed measurement or a cited source. Missing in our database is not the same as unknown to science: a missing item is **omitted**; "not yet known" appears only when a source says so.
 - Orbital period is not rotation period. Mass is not weight. An equilibrium temperature is not a measured surface temperature. No oceans, continents, weather, atmosphere or habitability are asserted.
 - Derived facts are traceable to inputs, formula and assumptions, and carry the DERIVED value kind.
-- Evidence label, research status, image class and value kind stay separate. The "proposed" kind and label below are the reviewer's decisions to make, not mine.
+- Evidence label, research status, visual class and value kind stay separate. The "proposed" kind and label below are the reviewer's decisions to make, not mine.
 
 ### 2.2 Candidate values in the fixture (not approved)
 
@@ -211,7 +211,7 @@ Gaps found in the current DTOs (VERIFIED):
 | --- | --- | --- |
 | `TopicDetailDto` | slug, name, category, evidenceLabel, researchStatus, note, hook, overview, keyProperties, discoveryTimeline, sources, media | `facts[]`; known and unknown statements; reference constants used |
 | `KeyPropertyDto` | value, valueText, unit, uncertainty, limit, valueKind, evidenceLabel, reference, measurementCount, agreement | Nothing blocking Explore the Science. `agreement` is only SINGLE or null until M5 |
-| `MediaDto` | **empty record** | url and variants, mediaType, imageClass, caption, alt text, creator, licence, width, height, role (hero, gallery, background video) |
+| `MediaDto` | **empty record** | url and variants, mediaType, visualClass (the `visual_class` column from M6; amended 12 December 2026), caption, alt text, creator, licence, width, height, role (hero, gallery, background video) |
 
 Proposed `FactDto` fields: `type`, `sentence`, `supportingValue` (value, unit, uncertainty), `comparison` (reference label, ratio, scale note), `certainty` (derived), `basis[]` (property keys and references), `derivation` (rule key and plain-language text), `assumptions[]`. No database ids, no provider data.
 
@@ -237,7 +237,7 @@ Before any fact is seeded or published:
 
 ## 5. Higgsfield storyboard and prompts
 
-**Higgsfield is an external creative tool, not a runtime dependency of Exoverse.** Nothing here generates or buys an asset. Every Higgsfield output is an **artist's impression** (image class `ARTIST_IMPRESSION`), because none is derived from data. The class **scientific visualization** is reserved for data-driven renders (section 6). Output must never be described as an observation, a photograph or confirmed conditions.
+**Higgsfield is an external creative tool, not a runtime dependency of Exoverse.** Nothing here generates or buys an asset. Every Higgsfield output is an **artist's impression** (visual class `ARTIST_IMPRESSION`), because none is derived from data. The class **scientific visualization** is reserved for data-driven renders (section 6). Output must never be described as an observation, a photograph or confirmed conditions.
 
 **Facts I may give the tool (all candidate, from the fixture):** a small, cool red host star (Teff about 2,560 K, radius about 0.12 R☉); a planet about 0.92 Earth radii; a close orbit (about 0.029 au); the star would appear roughly four times wider than the Sun does from Earth (F6, derived). **Facts I must not give it:** surface type, atmosphere, oceans, clouds, continents, weather, life, light sources on the night side, or a specific colour of the planet.
 
@@ -262,7 +262,7 @@ Common prompt rules: no text or logos; no astronaut, structure, city or vessel u
 
 ## 6. Three.js / React Three Fiber interaction plan
 
-Higgsfield supplies the cinematic stills. Interactive, **data-driven** visuals come from the API and are **scientific visualizations** (image class `SCIENTIFIC_VISUALIZATION`), each naming its inputs. Three.js loads only on user action or when the section nears the viewport (Perf 4.2), and never in the initial bundle. R3F is introduced only at M6 per CLAUDE.md.
+Higgsfield supplies the cinematic stills. Interactive, **data-driven** visuals come from the API and are expected to be classed **scientific visualizations** (`SCIENTIFIC_VISUALIZATION`), each naming its inputs. The class is set by reviewed classification (specification §11), not assumed here. 3D assets (models, textures and other scene assets) load only after the visitor explicitly enters the experience. Only the viewer code may be prefetched as the section nears the viewport, where measurement shows a clear benefit and never under Save-Data (Perf 4.2; amended 14 December 2026, VIS-C2). Three.js is never in the initial bundle. R3F is introduced only at M6 per CLAUDE.md.
 
 | ID | Interaction | Required data | Assumptions and accuracy | Accessibility | Static fallback |
 | --- | --- | --- | --- | --- | --- |
@@ -284,7 +284,7 @@ Follows the approved order. Sections appear only when the topic has content for 
 
 | # | Section | Content source | Needs | Default state |
 | --- | --- | --- | --- | --- |
-| 1 | **Hero** | name, category, evidence label, research status chip, `hook`, H1 | `MediaDto` with image class | Visible |
+| 1 | **Hero** | name, category, evidence label, research status chip, `hook`, H1 | `MediaDto` with visual class | Visible |
 | 2 | **Imagine This World** | `facts[]` (3 to 6 cards: sentence, familiar comparison, small exact value with unit and uncertainty, certainty indicator) | Q17 | Visible |
 | 3 | **Interactive Comparisons** | T1, T3, T4 (T2 with the orbit); T6 only if allowed | reviewed constants | Visible, only supported comparisons |
 | 4 | **Primary visual / 3D** | R3F scene or video with static fallback, labelled | F3.6 and M6 | Lazy |
@@ -311,8 +311,8 @@ Normal visitors never need Explore the Science to understand the planet. The exi
 | Hero image | The only above-the-fold media; AVIF with WebP fallback at about 640, 1280, 1920, 2560 px; dimensions reserved; blurred placeholder | Perf 4.1; Homepage Breakdown |
 | Video | Below the fold, muted, no autoplay on data-saver or reduced motion, poster always present, size budget set in M6 | Perf 4.2; UX reference |
 | Accessibility | Alt text on every asset; certainty never colour-only; no hover-only essentials; disclosure keyboard and screen-reader operable; `prefers-reduced-motion` honoured; touch targets; text equivalents for every scene | UX reference; SRS definition of done |
-| Honest labelling | Image class mark and "Artist's impression" caption on every Higgsfield asset; "to scale" statements on comparisons | Visual Guide 14.3 |
-| Media metadata | storage key, type, image class, caption, alt text, creator, licence, width, height stored in MySQL; binaries outside topic JSON | Perf 7 |
+| Honest labelling | Visual class mark and "Artist's impression" caption on every Higgsfield asset; "to scale" statements on comparisons | Visual Guide 14.3 |
+| Media metadata | storage key, type, visual class, caption, alt text, creator, licence, width, height stored in MySQL; binaries outside topic JSON | Perf 7 |
 
 ---
 
@@ -347,7 +347,7 @@ V2 seed prerequisites (U1, U4, U5) → V2 and `SeedDataTest` → F3.2 → F3.3 �
 | **U7** | Whether "rocky" and any surface statement may appear, and whether H4 is made. Recommendation: defer | F9, F12, H4 |
 | **U8** | Atmosphere and rotation statements need cited sources. None are in the repository | F10, F11 |
 | **U9** | Higgsfield terms (commercial rights, disclosure, limits) and where media is served before M8 | All assets |
-| **U10** | Schema change so a video can carry an image class (a forward migration relaxing `ck_media_image_class`), or poster-only classing | H2, H6 |
+| **U10** | Schema change so a video can carry an image class (a forward migration relaxing `ck_media_image_class`), or poster-only classing. *Decided 12 December 2026 (O5):* video and 3D model files carry a visual class (now four classes, including illustrative visualization), and audio uses its own audio kind. The M6 migration renames the column `image_class` to `visual_class` (O7). The class of each video (for example H6) is decided per asset at review. A video created before that migration is classified through the reviewed process for existing records (specification §11.5). The schema change waits for the reviewed migration plan (Blueprint v0.4 section 9.3; `Exoverse — Visual and Interaction Specification.md`, section 11.3) | H2, H6 |
 | **U11** | Record that React scaffold and Dockerfile are not done (C1, C2) and decide where they go | F3.4, M8 |
 | **U12** | Where the facts feature sits in the milestone plan (step 5) | Scheduling |
 | **U13** | TRAPPIST-1d and 1f labels remain unapproved and need citations | Seed of those topics |

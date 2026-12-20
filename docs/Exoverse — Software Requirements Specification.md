@@ -20,6 +20,36 @@ This version keeps every v1 requirement and ID, and adds the agreed machine-lear
 
 **Preserved without change:** the product principle, the target users, the main content collections, FR-01 to FR-03 and FR-05 to FR-10, FR-12 and FR-13 (FR-12 and FR-13 are extended, not replaced), the Asterion and expansion concepts as later labelled-speculative experiences, the definition of done, and the rule that AI-generated content is never trusted automatically.
 
+**Amendment, 12 December 2026.** The owner approved the visual and interaction direction **Atlas, Instrument and Observatory**. See `Exoverse — Visual and Interaction Specification.md`. Changes in this document:
+- new requirement **FR-33 Sound** (Release 1, M7);
+- a clarification under FR-07 on continuous travel between destinations;
+- visual classification in FR-08 and section 6: four visual classes, scene class and caption, audio kind;
+- an accessibility addition for audio (section 7);
+- updated M6 and M7 content in section 12;
+- after the owner's final review pass (decisions O7 to O9): the media column is named `visual_class`, every portal experience has exactly one poster, existing records are classified only through a reviewed fill-only process, and recordings and sonifications have text alternatives and their own play control.
+
+No other requirement, ID or release changed.
+
+**Amendment, 14 December 2026.** Decision C21 now also records the dashed-outline decisions Q-H (12 December 2026) and Q-M (14 December 2026), and the owner's review decisions VIS-C1 to VIS-C4 (Visual and Interaction Specification §2.4). A note under FR-07 records that the placement of the wormhole prototype is open. No requirement, ID or release changed.
+
+**Second amendment, 14 December 2026.** Decision C21 also records the owner's decisions VIS-C5 to VIS-C8 (Visual and Interaction Specification §2.5): the astronaut as a recurring companion, allowed inside the observatory (Q-O); selected spatial transitions beyond the homepage (Q-R); the branching timeline as a later What If experience (Q-P); and separate scientific topic records and hypothetical experience records (Q-Q). None of them adds a requirement or schedules work: the branching timeline stays under Expansion (section 12), and the wormhole's placement stays open (note under FR-07). No requirement, ID or release changed.
+
+**Amendment, 15 December 2026.** Decision C21 also records the owner's decisions VIS-C9 to VIS-C11 (Visual and Interaction Specification §2.6): a companion outside a scientific visualization leaves its visual class unchanged (Q-T); the cinematic direction of the black-hole experience, whose class is assigned only after its scientific basis is documented; and the functional homepage skeleton with a placeholder hero in M4, with the cinematic homepage in M7. The homepage skeleton is added to M4's scope within Release 1. No requirement, ID or release changed, and the wormhole's placement stays open.
+
+**Amendment, 16 December 2026 (records earlier owner decisions).** FR-08, the MediaAsset and Experience rows of section 6, section 6.1 and decision C21 now record four groups of owner decisions:
+- the four visual classes (O1 to O3, 12 December 2026);
+- the `visual_class` name (O7, 12 December 2026);
+- the required poster for portal experiences (O8, 12 December 2026);
+- the astronaut companion rules (VIS-C5, 14 December 2026; VIS-C9, 15 December 2026).
+
+They are defined in Visual Requirements & Design Guide v2.0, sections 14.3 and 1.1. No requirement ID, release or milestone changed, and nothing is scheduled.
+
+**Amendment, 19 December 2026 (owner decision B-J4, option A; records two earlier decisions).** The wormhole illustrative prototype that FR-07 allows is Release 2 scope, not Release 1 (note under FR-07, section 12, decision C22). FR-07's Release 1 experiences are unchanged: one planet viewer and one black-hole visualization. Decision C21 also records Q-H (12 December 2026) and Q-M (14 December 2026), as the owner's decision VIS-C4 requires. No FR ID changed, and no Release 1 scope was added.
+
+**Amendment, 20 December 2026 (owner decision: milestone M18).** The wormhole illustrative prototype is carried by a new Release 2 milestone, M18 Wormhole illustrative prototype, so Release 2 is now milestones M9 to M18 (section 11, section 12, note under FR-07, decision C22; Technical Blueprint v0.4 section 7.1, D28, Q18). Its exit check is the one written for the prototype on 19 December 2026, unchanged. The milestone approval does not approve an experience type (only `PLANET_VIEWER` is approved), any topic content, an evidence label, a visual class, a schedule or any implementation. No FR ID changed, and Release 1 is unchanged.
+
+**Amendment, 20 December 2026 (restoration of the 12 to 15 December 2026 amendments).** The four amendment notes dated 12, 14 and 15 December 2026 above, and the text they describe (FR-33, the FR-07 clarification, the FR-08 and section 6 classification text, the audio accessibility addition, the M6 and M7 rows in section 12, and decision C21, including VIS-C11 on the M4 homepage skeleton), were written on those dates but were not committed until 20 December 2026. The 16 December 2026 amendment recorded part of the same decisions while that text was uncommitted; where both describe a decision, it is the same decision. Their statements that the wormhole prototype's placement is open are superseded by owner decision B-J4 (19 December 2026, decision C22) and milestone M18 (20 December 2026). The restoration adds no decision beyond those the notes record. The Visual and Interaction Specification they cite is committed with its owner review still pending.
+
 ## 1. Product vision
 
 Exoverse is an interactive space and universe exploration platform, a cinematic, visual-first digital observatory. It helps people discover what humanity has observed, what scientists are investigating, and what remains theoretical or unknown, through scientifically grounded information, immersive visuals, interactive experiences, machine learning and AI. It combines curated scientific knowledge, connected topic discovery and interactive 3D experiences.
@@ -28,7 +58,7 @@ Product principle: Show what it is. Let users experience how it works. Explain t
 
 Exoverse is not intended to be a text-heavy encyclopedia, a generic AI chatbot, or a complex administrative dashboard. Explanations are simple enough for beginners and detailed enough to be useful to people who follow astronomy and physics. Visualizations explain science; they do not only decorate.
 
-Scientific credibility is a product feature. Provenance, uncertainty, evidence labels, image classes and model limitations are visible wherever they apply.
+Scientific credibility is a product feature. Provenance, uncertainty, evidence labels, visual classes and model limitations are visible wherever they apply.
 
 ## 2. Goals and non-goals
 
@@ -102,7 +132,7 @@ Main content collections: Exoplanets & Search for Life; Black Holes & Extreme Ob
 | FR-05 | Sources: store source name, URL, access or retrieval date, attribution and licence notes, and verification status | R1 | None |
 | FR-06 | Knowledge graph: a bounded set of related topics for a topic, expandable progressively; the full graph never loads by default | R1 | None |
 | FR-07 | Experiences: list interactive experiences and load their metadata and assets on demand. First experiences: one planet viewer and one black-hole visualization; a wormhole journey may be a clearly labelled illustrative prototype | R1 | None |
-| FR-08 | Media: reference images, videos and 3D assets with captions, attribution, asset type, loading metadata and image class (observation, scientific visualization or artist's impression) | R1 | Extended: image class |
+| FR-08 | Media: reference images, videos, 3D assets and (from M7) audio, with captions, attribution, licence, source provenance, asset type and loading metadata. Every visual media file (image, video or 3D model) has a visual class (formerly image class): observation, scientific visualization, illustrative visualization or artist's impression. An audio file has an audio kind (recording, sonification or composed) and never a visual class. A procedurally generated 3D scene carries its own scene class and scene caption on the experience. Every experience presented through the portal has exactly one poster: an image rendered from the scene, with the same class as the scene. A composite never claims a class more observational than its least observational component, and "Hypothetical" is a qualifier, not a class. The backend owns every classification, and records that exist before a classification is required are classified only through a reviewed process that fills empty values and never overwrites. Definitions and conditions: Visual Guide v2.0 sections 14.3 and 14.8 | R1 | Extended: image class; amended 12 December 2026 (four classes, scene class, audio kind; after the final review: visual class, required poster, reviewed classification of existing records); the 16 December 2026 amendment recorded O1 to O3, O7 and O8; the 12 December 2026 text committed 20 December 2026 |
 | FR-09 | Accounts: users may register and log in to save topics and keep history; public browsing remains available | R2 | Release reassigned (v1 listed it in the MVP) |
 | FR-10 | My Universe: authenticated users view and manage saved topics and recent history | R2 | Release reassigned |
 | FR-11 | AI Guide: superseded by the AI Astronomy Research Assistant, FR-22 to FR-30. The v1 intent is kept: retrieved context, references, disclosed uncertainty, no speculation presented as verified science | R2 | Expanded |
@@ -110,6 +140,30 @@ Main content collections: Exoplanets & Search for Life; Black Holes & Extreme Ob
 | FR-13 | Responsive and accessible: desktop, tablet and mobile, keyboard navigation, readable contrast, reduced motion, non-WebGL fallbacks | R1 and R2 | Extended: Labs and assistant meet the same rules |
 | FR-31 | Measurement display: a topic page shows one primary value per property, a link to all measurements with their references, "Studies differ" where uncertainties do not overlap, "Updated" for recent revisions, and never an average of different studies | R1 | New (from Blueprint v0.3) |
 | FR-32 | Research status: a topic or claim may carry a separate status "Under investigation" meaning active research or review is ongoing; it is independent of the evidence label | R1 | New (your decision 1) |
+| FR-33 | Sound: an optional ambient space atmosphere and subtle interaction sounds. Sound is off by default on every new visit and is never remembered across visits. No audio file is requested and no audio context is created before the visitor explicitly consents. Sound plays inside the 3D observatory; whether it plays anywhere else is an open question (Visual and Interaction Specification, Q-C). Wherever sound can play, a persistent, visible, keyboard-operable toggle states the current setting for as long as it can play. Sound stops when the page is hidden or the experience is left, and never carries information that is not also shown. A recording or sonification presented as content plays only when the visitor presses its own play control, never automatically, and has a text alternative that conveys the same information. Every audio asset has a recorded source, licence and credit: a recording names its instrument and mission, a sonification its dataset, and composed sound is credited as sound design and never presented as a recording from space. Audio files are never stored in the Git repository | R1 (M7) | New (owner decision, 12 December 2026) |
+
+> **Clarification (FR-07, 12 December 2026):** continuous travel between celestial destinations (the "Journey" layer) is a long-term ambition and is **not** part of Release 1. The M10 orbital-data integration and an orbit visualization do not by themselves authorize it. It requires, in order:
+> 1. the relevant orbital-data integration;
+> 2. an approved orbital data model with provenance, epoch, time standard and uncertainty;
+> 3. a Blueprint amendment;
+> 4. owner approval.
+>
+> In Release 1, a 3D experience on a page is a portal that opens a full-bleed scene whose state is in the URL.
+
+> **Open question (FR-07, 14 December 2026; no requirement changed; superseded on 19 December 2026 by owner decision B-J4 and the note below):** FR-07 allows "a clearly labelled illustrative prototype" of a wormhole journey in Release 1. However:
+> - no milestone in section 12 includes it;
+> - Blueprint v0.3 section 3 places the wormhole illustrative prototype in Release 2;
+> - Blueprint v0.3 section 11 lists the wormhole experiences as future enhancements with no milestone.
+>
+> Its placement was undecided (Visual and Interaction Specification, Q-N) until the owner decided it on 19 December 2026: see the note (FR-07, 19 December 2026) below and decision C22.
+
+> **Note (FR-08, 12 December 2026):** the amended requirement follows owner decisions O1 to O5 and, from the final review pass, O7 to O9 (Visual and Interaction Specification §2.3 and §11).
+> - The final schema and migration plan are reviewed before any migration is written.
+> - Every target database is audited first.
+> - The media column `image_class` is renamed `visual_class` by a new M6 migration; the V1 migration is not edited.
+> - No existing published record is overwritten, deleted or silently reclassified. Existing records are classified through the reviewed, fill-only process and deployment order in the specification §11.5.
+
+> **Note (FR-07, 19 December 2026; owner decision B-J4, option A):** the "clearly labelled illustrative prototype" of a wormhole journey is Release 2 scope, not Release 1. Its milestone is M18 (owner decision, 20 December 2026; Technical Blueprint v0.4 Q18, answered); its experience type is not approved. It illustrates a theoretical object: no wormhole has been observed, and section 2.2 still rules out modelling a physically operational wormhole.
 
 > **Pending amendment note (FR-03, FR-31; not yet normative):** a visitor-first topic-page presentation ("Simple by default. Scientific depth on demand.") is proposed in `docs/UI_UX_REFERENCE.md`, section "Visitor-First Topic Pages". It would present curated plain-language facts first and keep the FR-31 measurement display (primary value, "Studies differ", "Updated", no averaging) in a collapsed "Explore the Science" section. FR-03 and FR-31 wording and IDs are unchanged until a deliberate SRS revision.
 
@@ -154,9 +208,9 @@ Use a shared Topic model for planets, stars, galaxies, phenomena, theories, miss
 | PropertyDefinition and TopicMeasurement | Replace v1 TopicProperty. A definition names the property and its unit; a measurement is one value from one reference, with original and normalized value and unit, uncertainty (plus and minus), value kind, reference, dataset and version, publication date, retrieval date, verification status and publication status. Measurements are appended, never overwritten; a reviewer chooses which is shown first | Replaces TopicProperty (Blueprint v0.3) |
 | TopicRelationship | source topic, target topic, relationship type, short explanation, source reference, display priority | None |
 | Source | title, publisher, URL, retrieval date, publication date if known, licence and attribution, verification status | None |
-| MediaAsset | key or URL, media type, caption, creator or source, licence, dimensions, file size, alt text, 3D format where relevant, image class (observation, scientific visualization, artist's impression) | Image class added |
+| MediaAsset | key or URL, media type (image, video, 3D model, audio), caption, creator or source, licence, dimensions, file size, alt text, 3D format where relevant, visual class for visual media (observation, scientific visualization, illustrative visualization, artist's impression; stored as `image_class` in V1 and renamed `visual_class` by a new M6 migration; Visual Guide section 14.3), and for audio: audio kind (recording, sonification, composed), duration, the credit details its kind requires (instrument and mission, or dataset) and, for content audio, a text alternative (Visual Guide section 14.8) | Image class added; amended 12 December 2026 (fourth class, audio; renamed visual class); storage detail recorded 16 December 2026 |
 | DiscoveryEvent | topic, date or year, event type (proposal, prediction, detection, observation, mission milestone), description, source | None |
-| Experience | slug, title, type, evidence label, description, asset references, controls, related topics | None |
+| Experience | slug, title, type, evidence label, description, scene class and scene caption (required once published), asset references including the portal poster (exactly one, required for every experience presented through the portal), controls, related topics | Amended 12 December 2026 (O1, O8): scene class, scene caption, required poster; recorded 16 December 2026 |
 | User data | account, saved topics, history, optional achievements | None |
 | ExternalProvider and ExternalDataset | provider, external record identifiers, dataset name and version, licence, retrieval details | New |
 | MlModel and MlModelVersion | task, version, kind (baseline or CNN, and so on), training dataset and version, split policy, code commit of exoverse-ml, evaluation results, limitations, model card, artifact location and checksum | New |
@@ -168,10 +222,12 @@ Use a shared Topic model for planets, stars, galaxies, phenomena, theories, miss
 
 > **Pending amendment note (section 6; not yet normative):** the visitor-first direction may need a curated-fact content structure per topic (fact type, plain sentence, comparison reference, assumptions, link to the backing measurement; any certainty wording is derived from existing value kind and evidence label) and reviewed reference constants. None is part of the content model above; see Blueprint v0.4 section 8.4, Q17, and `docs/UI_UX_REFERENCE.md`.
 
+> **Note (section 6, MediaAsset and Experience, 12 December 2026):** the amended rows above follow owner decisions O1 and O5. The schema changes are made in M6 (classification) and M7 (audio), only after the final schema and migration plan are reviewed (Blueprint v0.4 section 9.3).
+
 ### 6.1 Scientific data policy
 
 - Store units, uncertainty and provenance. Preserve unknown and null values and avoid false precision.
-- Three separate honesty axes, never merged: the **evidence label** describes a claim, the **value kind** describes a number, the **image class** describes a picture.
+- Three separate honesty axes, never merged: the **evidence label** describes a claim, the **value kind** describes a number, the **visual class** (formerly image class) describes a picture, video or 3D model. (Amended 12 December 2026) A sound is described by its **audio kind**, never by a visual class. "Hypothetical" qualifies a picture's class and never replaces it.
 - Value kinds: measured, derived, estimated, theoretical, and **model-predicted** for predicted measurement values.
 - Classification predictions, segmentation masks and anomaly events are not measurements; they use the ML result structures above with model version, dataset version, prediction, score and provenance.
 - Preserve different measurements from different publications rather than overwriting them.
@@ -190,7 +246,7 @@ v1 requirements are kept; additions are marked **new**.
 - **ML integrity (new):** every model version and prediction is traceable to a dataset version, a code commit and a checksum; random seeds and metrics are recorded; results shown are our own evaluation; limitations are always visible.
 - **Maintainability:** modular monolith with clear module boundaries, DTOs, validation, centralized error handling and documented APIs. **New:** the Python service has a documented internal contract, tested from both sides.
 - **Testability:** unit tests for domain and services, integration tests for repositories and controllers, frontend component and end-to-end tests for core journeys. **New:** tests for leakage-safe data splits, prediction import, citation verification, refusal behaviour and the spending cap; a nightly evaluation run once the evaluation set exists.
-- **Accessibility:** semantic HTML, keyboard operation, meaningful alt text, reduced-motion support and sufficient contrast. **New:** Lab charts and overlays have text alternatives; model labels are never colour-only.
+- **Accessibility:** semantic HTML, keyboard operation, meaningful alt text, reduced-motion support and sufficient contrast. **New:** Lab charts and overlays have text alternatives; model labels are never colour-only. **New (12 December 2026):** nothing plays sound automatically; the sound control is always reachable while sound can play (WCAG 1.4.2); recordings and sonifications presented as content have a text alternative (WCAG 1.2.1) and play only from their own keyboard-operable control; motion lasting more than five seconds can be paused (WCAG 2.2.2).
 - **Scalability:** begin with a single deployable backend; add caching, search or event infrastructure only when measured needs justify it.
 - **Observability:** structured logs, health checks and basic error monitoring. **New:** AI spend, refusal rate and latency are tracked.
 
@@ -233,7 +289,7 @@ v1 endpoints are kept. Additions are listed here; exact schemas, pagination, err
 
 **Release 1: the public atlas (milestones M0 to M8).** A polished home page, Explore and search, the reusable topic detail template, curated topics (30 or more, through the content track), source and evidence metadata, measurements with provenance, related-topic exploration, a controlled NASA import (exoplanet measurements and images, reviewed before publication), one 3D planet experience, one black-hole visualization, guest browsing, and a deployed application with automated CI. v1 also listed optional accounts in the MVP; they moved to Release 2 (M9) so the launch is not delayed. This is a sequencing change, not a scope removal.
 
-**Release 2 (milestones M9 to M17).** Accounts and My Universe, further data providers, the AI Astronomy Research Assistant (stages A to C) and the three ML Labs.
+**Release 2 (milestones M9 to M18).** Accounts and My Universe, further data providers, the AI Astronomy Research Assistant (stages A to C), the three ML Labs and the wormhole illustrative prototype (M18, approved 20 December 2026).
 
 A full Asterion generation-ship simulator, an operational wormhole simulation, a full multiverse simulator, a Kafka pipeline or a Kubernetes cluster are not release blockers. They remain later concept experiences, clearly labelled as speculative.
 
@@ -253,9 +309,9 @@ v1's nine phases map onto the single milestone list below. Sizes are rough guess
 | M3 Vertical slice | One exoplanet topic end to end (TRAPPIST-1e), measurements, tests | R1 | 2 |
 | M4 Explore and graph | Search, templates, relationships, first ten topics | R1 | 3 |
 | M5 NASA data integration | Exoplanet Archive and NASA images, staged and reviewed | R1 | 6 (part) |
-| M6 3D experience | Planet viewer, black-hole prototype, fallbacks | R1 | 4 |
+| M6 3D experience | Planet viewer, black-hole prototype, fallbacks; portal and full-bleed observatory, backend-owned scene classification (amended 12 December 2026) | R1 | 4 |
 | Content track | 30 or more curated topics, finished before M7 closes | R1 | 3 |
-| M7 Polish | Choreography, accessibility, performance | R1 | 7 (part) |
+| M7 Polish | Choreography, accessibility, performance; opt-in sound (FR-33, amended 12 December 2026) | R1 | 7 (part) |
 | M8 AWS launch | Staging, production, HTTPS, backups, monitoring | R1 | 7 |
 | M9 Accounts | Registration, login, saved topics, history | R2 | 5 |
 | M10 Extended providers | JPL, MAST, Gaia, arXiv and Crossref, NASA ADS (to verify) | R2 | 6 (part) |
@@ -266,7 +322,10 @@ v1's nine phases map onto the single milestone list below. Sizes are rough guess
 | M15 Mars Terrain Lab | Segmentation overlays and evaluation | R2 | new |
 | M16 Mission Control | Telemetry anomaly experience | R2 | new |
 | M17 Assistant stage C | Research Paper Explorer and global assistant page | R2 | new |
+| M18 Wormhole illustrative prototype | A clearly labelled illustrative wormhole experience on the M6 experience shell (FR-07) | R2 | new |
 | Expansion | Spacecraft Vault, Asterion concept, propulsion lab, What If and multiverse visualizations | Later | 8 |
+
+**M18 (20 December 2026, decision C22):** the wormhole illustrative prototype (FR-07), a clearly labelled illustrative experience on the M6 experience shell. It belongs to Release 2, after the M8 launch (19 December 2026). No M9 to M17 milestone covers a 3D experience, so the owner approved a new milestone for it on 20 December 2026 (Technical Blueprint v0.4 section 7.1, Q18, D28). Its experience type is not approved: only `PLANET_VIEWER` is approved.
 
 **ML learning track (parallel, not a milestone).** Exoplanet Finder learning and experiments in exoverse-ml start once the Java foundation is underway (when the first M3 backend endpoint passes its tests) and run alongside the main work, time-boxed so they never delay a Release 1 milestone. Public product integration happens at M12 and M14. Mars and anomaly experiments start shortly before M15 and M16.
 
@@ -291,6 +350,8 @@ v1's nine phases map onto the single milestone list below. Sizes are rough guess
 | C18 | MODEL_PREDICTED covers predicted measurement values; classifications, masks and anomaly events use dedicated ML result structures |
 | C19 | The assistant supports Beginner, Intermediate and Advanced explanation levels |
 | C20 | ML scope is exactly three Labs (Exoplanet Finder, Mars Rover Terrain Segmentation, Spacecraft Anomaly Detection) and the assistant is a separate AI and RAG feature. No other ML project is in scope unless you propose it |
+| C21 | (Decided 12, 14 and 15 December 2026. This text was written on those dates and committed on 20 December 2026; a partial record was committed on 16 and 19 December 2026.) The visual and interaction direction "Atlas, Instrument and Observatory". The decisions VIS-D11 to VIS-D20, K1 to K7 and O1 to O9 are recorded in `Exoverse — Visual and Interaction Specification.md` section 2 (the specification's owner review is pending). In summary: portal and full-bleed observatory (M6); opt-in sound, FR-33 (M7); native scrolling; four visual classes stored as `visual_class`, scene class, a required poster for portal experiences and audio kind (FR-08); continuous travel between destinations is not Release 1. **O1 to O3:** four visual classes (observation, scientific visualization, illustrative visualization, artist's impression), ordered by how directly a visual is grounded in observation and data; a composite never claims a more observational class than its least observational part; "Hypothetical" is a qualifier, not a class; a 3D scene has its own scene class and caption. **O7:** the media column `image_class` is renamed `visual_class` by a new M6 Flyway migration; V1 is never edited. **O8:** every experience presented through the portal has exactly one poster, with its scene's class. **Also recorded (14 December 2026):** **Q-H**, decided 12 December 2026: dashed outlines are reserved for computed or model-predicted results, and artist's impressions use ○ and the written label, never a dashed outline. **Q-M**, decided 14 December 2026: Q-H covers visual-class marks and their classification treatment only; the AI-generated chip keeps its dashed outline and the Speculative label its dashed-circle icon; visual class, model-prediction status and evidence label stay separate. The owner's review decisions **VIS-C1 to VIS-C4** of 14 December 2026 (the only document-level input listener is Escape; no 3D asset before Enter; persistent chrome, HTML twins, key legend and honest progress approved; these logs) are in the specification section 2.4. **Also recorded (14 December 2026, second amendment):** the owner's decisions **VIS-C5 to VIS-C8**, in the specification section 2.5. **VIS-C5 (Q-O):** the astronaut is a recurring travel companion across the site, allowed inside the observatory as a restrained companion that never obstructs scientific content. **VIS-C6 (Q-R):** selected spatial transitions beyond the homepage, with native scrolling, the pull-back kept, and every transition interruptible, reduced-motion aware and Back/Forward safe. **VIS-C7 (Q-P):** the branching timeline is a later What If experience (section 12, Expansion). **VIS-C8 (Q-Q):** scientific topic records and hypothetical experience records stay separate. No requirement is added and nothing is scheduled; the wormhole placement (Q-N) stayed open until decision C22 (19 December 2026). **Also recorded (15 December 2026, specification §2.6):** **VIS-C9 (Q-T):** a companion outside the scientific visualization leaves its class unchanged; inside the canvas the composite rule applies. **VIS-C10:** the black-hole experience's cinematic direction (warm golden and amber disk, dramatic lensing, deep background), with scene colours separate from the UI accent and the grounded and illustrative elements documented before a class is assigned. **VIS-C11:** M4 includes the functional homepage skeleton with a placeholder hero; M7 delivers the cinematic homepage. Definitions: Visual Guide v2.0 sections 1.1, 14.3, 14.5, 14.6, 14.8 and 16 |
+| C22 | (19 December 2026, owner decision B-J4, option A; Technical Blueprint v0.4 D28) The wormhole illustrative prototype allowed by FR-07 is Release 2 scope, not Release 1. No M9 to M17 milestone covers a 3D experience, so on 20 December 2026 the owner approved a new Release 2 milestone for it, M18 Wormhole illustrative prototype (Blueprint Q18, answered). Its experience type is not approved. It illustrates a theoretical object; no wormhole has been observed. Release 1 is unchanged |
 
 **Open questions.**
 
@@ -304,9 +365,9 @@ v1's nine phases map onto the single milestone list below. Sizes are rough guess
 
 | Requirements | Technical Blueprint v0.4 | Visual Guide v2 |
 | --- | --- | --- |
-| FR-01 to FR-10, FR-31, FR-32 | Sections 3 and 6 (data model, API) | Sections 4 to 6, 14 |
+| FR-01 to FR-10, FR-31, FR-32 | Sections 3 and 6 (data model, API); FR-07 and FR-08 also section 9 | Sections 4 to 6, 14 (FR-08: 14.3, 14.8) |
 | FR-12, FR-19 to FR-21 | Sections 3, 4 and 6 | Sections 12 and 14 |
 | FR-14 to FR-18 | Section 4 (ML integration) | Sections 12 and 14 |
 | FR-22 to FR-30 | Section 5 (AI and RAG) | Sections 13 and 14 |
-| FR-13, NFRs | Sections 6 and 8 | Sections 7 to 9, 11, 15 |
+| FR-13, FR-33, NFRs | Sections 6, 8 and 9 | Sections 7 to 9, 11, 15 |
 | Roadmap and releases | Section 7 | Section 16 (open items) |

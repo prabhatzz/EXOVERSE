@@ -16,39 +16,60 @@ Blueprint v0.4 extends v0.3 with the agreed machine-learning and AI scope: three
 | Services | One Spring Boot deployable | Adds an internal Python FastAPI service from assistant stage B; the ML training code is a separate exoverse-ml repository |
 | AI | Spring only, SQL retrieval, LLM called from Spring | Stage A as before; stage B Python service with embeddings, in-process index, RAG and citation verification; stage C paper explorer and global page |
 | Spending | Budget cap "to decide at M11" | ₹500 monthly planning ceiling with limits and a hard control, enforced before every paid call |
-| Milestones | M0 to M11 | M0 to M8 unchanged; Release 2 becomes M9 to M17; parallel ML learning track |
+| Milestones | M0 to M11 | M0 to M8 unchanged; Release 2 becomes M9 to M18 (M18 added 20 December 2026, D28); parallel ML learning track |
 | Security | Web and provider risks | Adds internal-service authentication, prompt injection, model-file safety and spend abuse |
+
+**Amendment A1 (12 December 2026)**, section 9: the visual and interaction direction. It covers the portal and full-bleed observatory, camera drift, opt-in sound, native scrolling, revised M6 and M7 scope and estimates with unchanged boundaries, the approved classification and audio data model, and the L4 Journey sequence. After the owner's final review pass the same day (decisions O7 to O9), it also renames the media column to `visual_class`, requires a poster for every portal experience, defines a reviewed classification of existing records (section 9.3), and records four further superseded v0.3 passages (section 9.6).
+
+**Amendment A1, update of 14 December 2026.** It records the owner's review decisions VIS-C1 to VIS-C4 (Visual and Interaction Specification §2.4):
+- the only document-level input listener is Escape;
+- no 3D asset loads before Enter;
+- persistent chrome, HTML twins, the key legend and honest progress are approved (section 9.1);
+- Q-H and Q-M are recorded in decision D27.
+
+Section 8.6 notes that the placement of the wormhole prototype is open. No milestone, release or v0.3 text changed.
+
+**Amendment A1, second update of 14 December 2026.** It records the owner's decisions VIS-C5 to VIS-C8 (Visual and Interaction Specification §2.5):
+- the astronaut is a recurring companion, allowed inside the observatory as a restrained companion (Q-O);
+- selected spatial transitions are allowed beyond the homepage (Q-R);
+- the branching timeline is a later What If experience (Q-P), with scientific topic records kept separate from the hypothetical experience record (Q-Q).
+
+Decision D27 records them, section 8.6 checks their consistency, and section 9.1 notes their architectural limits. They add no milestone, dependency, schema or API, and they schedule nothing. The wormhole placement stays open. Blueprint v0.3 is unchanged.
+
+**Amendment A1, update of 15 December 2026.** It records the owner's decisions VIS-C9 to VIS-C11 (Visual and Interaction Specification §2.6): a companion outside the visualization leaves its class unchanged (Q-T); the cinematic black-hole direction, whose class waits for the documented basis (O4); and the homepage split, in which M4 delivers the functional homepage skeleton with a placeholder hero and M7 the cinematic homepage. D27 records them, section 8.6 checks them, and section 9.6 records four more superseded v0.3 passages. The decisions add no dependency or schema; any API the M4 homepage needs is planned with M4. The wormhole placement stays open. Blueprint v0.3 is unchanged.
+
+**Restoration, 20 December 2026.** Amendment A1 and its three updates above were written on 12, 14 and 15 December 2026 but were not committed until 20 December 2026. Their statements that the wormhole placement is open are superseded: the owner placed the prototype in Release 2 on 19 December 2026 (D28) and approved milestone M18 for it on 20 December 2026 (section 7.1, Q18). Section 8.6 therefore keeps the D28 row in place of the earlier open wormhole row. The A1 classification and media questions are numbered Q19 and Q20, because Q18 was already used for the wormhole milestone; the Visual and Interaction Specification, written before that, calls them Q18 and Q19. The specification is committed with its owner review pending. No decision is added by this restoration.
 
 **Status of every v0.3 section**
 
 | v0.3 section | Status in v0.4 | Where |
 | --- | --- | --- |
 | 1 Review of SRS and Visual Guide | Superseded by SRS v2 and Visual Guide v2 | Section 8 (gaps) |
-| 2 Gaps G1 to G11 | Kept; new gaps G12 to G17 added | Section 8 |
-| 3 Final MVP scope | Unchanged: Release 1 is M0 to M8 | n/a |
-| 4 System architecture | Amended | Section 2 |
+| 2 Gaps G1 to G11 | Kept; new gaps G12 to G17 added. G3's "simulation" image type and its `image_kind` resolution superseded by A1 | Sections 8 and 9.6 |
+| 3 Final MVP scope | Unchanged: Release 1 is M0 to M8. The wormhole illustrative prototype stays in Release 2, where this section's table places it (D28, 19 December 2026); its milestone is M18 (20 December 2026) | Section 7.1 |
+| 4 System architecture | Amended. The rule that models are always Draco/Meshopt-compressed is superseded by A1: compression only where measured asset sizes justify the decoder cost | Sections 2 and 9.6 |
 | 5 Backend modules | Amended: ml, research, ai changes | Section 3 |
-| 6 MySQL design | Amended: new tables and enums | Section 3 |
+| 6 MySQL design | Amended: new tables and enums; classification and audio model approved in A1 (migration plan still to be reviewed). The ER diagram's `image_kind` is superseded: the column is `image_class` in V1 and becomes `visual_class` in M6 | Sections 3, 9.3 and 9.6 |
 | 7 REST API | Amended: new endpoints | Section 6 |
-| 8 Frontend | Amended: Labs and assistant UI | Section 6 |
-| 9 GitHub | Amended: exoverse-ml, milestones M9 to M17 | Section 6 |
+| 8 Frontend | Amended: Labs and assistant UI; 3D experience architecture further amended by A1 (portal, full-bleed observatory, camera drift, sound); GSAP scope extended from "hero intro and page transitions" to include the pull-back | Sections 6, 9 and 9.6 |
+| 9 GitHub | Amended: exoverse-ml, milestones M9 to M18 | Section 6 |
 | 10 CI/CD, Docker, AWS | Amended | Section 6 |
-| 11 Milestones | M0 to M8 unchanged; Release 2 replaced | Section 7 |
+| 11 Milestones | M0 to M8 boundaries unchanged; M6 and M7 scope and estimates amended by A1; Release 2 replaced. Its "Future enhancements" list no longer covers the wormhole illustrative prototype, which is Release 2 scope (D28, 19 December 2026) and milestone M18 (20 December 2026) | Sections 7 and 9 |
 | 12 Learning roadmap | Extended | Section 7 |
-| 13 Master roadmap | Phases 1 to 11 unchanged; phases for M9 to M17 added | Section 7 |
-| 14 Decisions | Extended: C8 to C20, D17 to D26, Q12 to Q16 | Section 8 |
+| 13 Master roadmap | Phases 1 to 11 unchanged; phases for M9 to M18 added | Section 7 |
+| 14 Decisions | Extended: C8 to C20, D17 to D28, Q12 to Q20 | Section 8 |
 | 15 Multi-source architecture | Unchanged; exoverse-ml is an internal provider | Section 4 |
 | 16 Provider matrix | Amended: NASA ADS added, to verify | Section 8 |
 | 17 Adapter design, 18 DB changes | Unchanged (18 superseded where section 3 differs) | n/a |
-| 19 Ingestion workflow | Extended: ML result batches | Section 4 |
-| 20 Integration roadmap, 21 Integration learning plan | Unchanged | n/a |
+| 19 Ingestion workflow | Extended: ML result batches; image-kind list in the review checklist superseded by A1 | Sections 4 and 9.3 |
+| 20 Integration roadmap, 21 Integration learning plan | Unchanged, except that the image-kind wording of card F5.6 follows A1 (four classes plus the "Hypothetical" qualifier) | Section 9.3 |
 | 22 Risks R1 to R15 | Kept; R16 to R25 added | Section 8 |
 | 23 Versioning and provenance | Extended for ML | Sections 3 and 4 |
 | 24 Consistency review | Re-run against SRS v2 and Visual Guide v2 | Section 8 |
 
 ## 2. Scope and architecture
 
-**Scope.** Release 1 is the atlas (M0 to M8, unchanged from v0.3). Release 2 (M9 to M17) adds accounts, extra providers, the assistant in three stages and exactly three ML Labs: Exoplanet Finder, Mars Rover Terrain Segmentation and Spacecraft Anomaly Detection. The assistant is a separate AI and RAG feature. No other ML project is in the architecture or the roadmap unless you propose it.
+**Scope.** Release 1 is the atlas (M0 to M8, unchanged from v0.3). Release 2 (M9 to M18) adds accounts, extra providers, the assistant in three stages and exactly three ML Labs: Exoplanet Finder, Mars Rover Terrain Segmentation and Spacecraft Anomaly Detection. It also holds the wormhole illustrative prototype (M18, approved 20 December 2026), which is not an ML project. The assistant is a separate AI and RAG feature. No other ML project is in the architecture or the roadmap unless you propose it.
 
 ![system architecture v0.4 · runtime and data path](media/Exoverse---Technical-Blueprint-v04-image1.png)
 
@@ -67,7 +88,7 @@ The top box is what runs in production; the bottom box is where data is prepared
 3. ML training happens offline in exoverse-ml (laptop, free Colab or Kaggle). No model runs in production for the Labs: results are imported as reviewed batches, exactly like provider data.
 4. Datasets and model files are never committed to GitHub. A manifest of names, sizes and checksums is committed; the files live in private storage.
 5. The atlas never depends on AI or ML services. If the Python service, the LLM or the spending cap is unavailable, the assistant shows an unavailable state and everything else keeps working.
-6. Evidence label, value kind, image class and ML result type remain separate concepts everywhere in code, data and UI.
+6. Evidence label, value kind, visual class and ML result type remain separate concepts everywhere in code, data and UI.
 
 ## 3. Backend modules and data model
 
@@ -364,6 +385,8 @@ The roadmap matches SRS v2 section 12. M0 to M8 are unchanged from v0.3 and stil
 
 > *This figure is stored as `docs/media/Exoverse---Technical-Blueprint-v04-image2.png`.*
 
+> *Note (20 December 2026): the figure predates milestone M18 and does not show it. M18 needs M6 and M8 (section 7.1). The image is not edited.*
+
 milestone dependencies v0.4
 
 ### 7.1 Release 2 milestones
@@ -379,8 +402,11 @@ milestone dependencies v0.4
 | M15 Mars Terrain Lab | Segmentation overlays, per-class results, comparison slider | M12 | Test set untouched until the final evaluation; per-class IoU published |
 | M16 Mission Control | Telemetry chart, threshold, flagged and labelled events, baseline comparison | M12 | Event-level results published against the z-score baseline |
 | M17 Assistant stage C | Research Paper Explorer, summaries, global Ask page | M10, M13 | Paper pages show peer-review status; summaries pass citation verification |
+| M18 Wormhole illustrative prototype | A clearly labelled illustrative wormhole experience (SRS FR-07), built on the M6 experience shell | M6; M8 (Release 2). Also an owner-approved experience type, which is **not approved**: only `PLANET_VIEWER` is approved | It states plainly that it illustrates a theoretical object and that no wormhole has been observed; it never presents a physically operational wormhole (SRS section 2.2); the M6 fallback, accessibility and performance rules apply (SRS FR-13); its evidence label and visual class are set by review, never assumed |
 
-M12, M14, M15 and M16 do not depend on the assistant, and M11 does not depend on any Lab, so the two tracks can be reordered if one proves harder than expected.
+M12, M14, M15 and M16 do not depend on the assistant, and M11 does not depend on any Lab, so the two tracks can be reordered if one proves harder than expected. M18 depends on neither track.
+
+**M18 (approved 20 December 2026; D28, Q18).** The owner placed the wormhole illustrative prototype that SRS FR-07 allows in Release 2 on 19 December 2026 (decision B-J4, option A), where v0.3 section 3 already lists it. None of M9 to M17 covers a 3D experience, so on 20 December 2026 the owner approved a new milestone, M18, for it. Its exit check is the one written on 19 December 2026 for the prototype's card, unchanged. The milestone approval does not approve an experience type (only `PLANET_VIEWER` is approved; a new type needs its own owner decision), any topic content, an evidence label, a visual class, a schedule or any implementation. Nothing in Release 1 changes.
 
 ### 7.2 ML learning track (offline, in parallel)
 
@@ -445,6 +471,8 @@ Confirmed by you in the Scope Alignment review (C8 to C20 match SRS v2). Bluepri
 | D24 | Corpus is own content, scientific metadata and abstracts; no full paper text until licensing is checked | 5.5 |
 | D25 | Evaluation targets set after the first measured baseline | 5.10 |
 | D26 | ML scope is exactly three Labs plus the assistant | 2, 7.4 |
+| D27 | (Decided 12, 14 and 15 December 2026. The classification data model was recorded here on 16 December 2026 and Q-H and Q-M on 19 December 2026; the full record, written on the decision dates, was committed on 20 December 2026. Matches SRS C21.) The visual and interaction direction and its data model: VIS-D11 to VIS-D20, K1 to K7 and O1 to O9 (O7 to O9 from the final review pass), recorded in `Exoverse — Visual and Interaction Specification.md` section 2 (the specification's owner review is pending). The VIS- prefix is separate from this table's IDs.<br>**Classification data model (O1, O3, O7, O8):**<br>**Vocabulary:** four visual classes, `OBSERVATION`, `SCIENTIFIC_VISUALIZATION`, `ILLUSTRATIVE_VISUALIZATION` and `ARTIST_IMPRESSION`.<br>**Experience:** `experience.scene_class` and `scene_caption`, required once published.<br>**Poster:** exactly one `POSTER` link per portal experience, with the scene's class.<br>**Rename:** `media_asset.image_class` is renamed `visual_class` by a new M6 Flyway migration. V1 is never edited. The V1-asserting tests change in the same commit.<br>**Before any migration:** the final schema and migration plan are reviewed and every target database is audited.<br>**Supersedes:** v0.3's `image_kind` field and its "simulation" / "hypothetical simulation" image type (v0.3 sections 2 gap G3, 6 and 19). "Hypothetical" is a qualifier, not a class.<br>**Unchanged:** no milestone boundary.<br>**Also recorded (14 December 2026):** Q-H (decided 12 December 2026): dashed outlines are reserved for computed or model-predicted results, and an artist's impression is shown by ○ and its written label, never with a dashed outline. Q-M (decided 14 December 2026): Q-H covers visual-class marks and their classification treatment only; the AI-generated chip keeps its dashed outline and the Speculative label its dashed-circle icon; visual class, model-prediction status and evidence label stay separate. The review decisions VIS-C1 to VIS-C4 of 14 December 2026 (specification §2.4).<br>**Second update (14 December 2026):** the owner's decisions VIS-C5 to VIS-C8 (specification §2.5): the astronaut as a recurring companion, restrained inside the observatory (Q-O); selected spatial transitions beyond the homepage (Q-R); the branching timeline as a later What If experience (Q-P); separate topic and experience records (Q-Q). Nothing is scheduled; the concrete branching records need an SRS and Blueprint amendment before any schema or API work.<br>**Also recorded (15 December 2026):** VIS-C9 (Q-T: a companion outside the visualization leaves its class unchanged), VIS-C10 (the cinematic black-hole direction; class after the documented basis, O4) and VIS-C11 (M4 functional homepage skeleton with a placeholder hero; M7 cinematic homepage).<br>The companion rules (VIS-C5, VIS-C9) are visual only and add no schema. Visual Guide v2.0 sections 1.1, 14.3, 14.5, 14.6, 14.8 and 16 | 9, 9.3; Visual Guide v2.0 1.1, 14.3 |
+| D28 | (19 December 2026, owner decision B-J4, option A; matches SRS C22) The wormhole illustrative prototype allowed by SRS FR-07 is Release 2 scope, not Release 1. This follows v0.3 section 3, which already lists it under Release 2; v0.3 section 11's "Future enhancements" entry no longer covers it. No M9 to M17 milestone covers a 3D experience, so on 20 December 2026 the owner approved a new Release 2 milestone for it, M18 Wormhole illustrative prototype (Q18 answered). Its experience type is not approved. It illustrates a theoretical object: no wormhole has been observed. Release 1 scope is unchanged | 1, 7.1 |
 
 ### 8.4 Open questions
 
@@ -455,9 +483,12 @@ Confirmed by you in the Scope Alignment review (C8 to C20 match SRS v2). Bluepri
 | Q14 | Which embedding and answer models, chosen by evaluation within the budget | M13 |
 | Q15 | How many items per Lab are curated for display | M12, M15, M16 |
 | Q16 | Where private artifacts live: private S3 prefix (recommended) or another store | M12 |
-| Q17 | Curated-fact content model and API for the visitor-first topic page (see `UI_UX_REFERENCE.md`, "Visitor-First Topic Pages"): structured facts per topic (fact type, visitor-friendly sentence, comparison reference, assumptions), link to the backing measurement, source-of-truth rule against drift, reviewed Earth, Neptune and Jupiter reference constants, image class on `MediaDto`, hand-written and reviewed versus controlled-template authoring, and the rules for deriving the visitor certainty indicator from the existing `value_kind` and `evidence_label`. The indicator is derived, not stored; no new independent confidence field or classification is approved. Proposal only; no schema, DTO, endpoint or milestone change | Blocks topic-page frontend implementation until the content model and API requirements are decided; does not block unrelated M0 to M8 work. Advanced comparisons align with M6 and M7 |
+| Q17 | Curated-fact content model and API for the visitor-first topic page (see `UI_UX_REFERENCE.md`, "Visitor-First Topic Pages"): structured facts per topic (fact type, visitor-friendly sentence, comparison reference, assumptions), link to the backing measurement, source-of-truth rule against drift, reviewed Earth, Neptune and Jupiter reference constants, visual class on `MediaDto`, hand-written and reviewed versus controlled-template authoring, and the rules for deriving the visitor certainty indicator from the existing `value_kind` and `evidence_label`. The indicator is derived, not stored; no new independent confidence field or classification is approved. Proposal only; no schema, DTO, endpoint or milestone change | Blocks topic-page frontend implementation until the content model and API requirements are decided; does not block unrelated M0 to M8 work. Advanced comparisons align with M6 and M7 |
+| Q18 | Only the milestone is open, not the release: Release 2 is decided (D28, owner decision B-J4, option A) and this question does not reopen it. Which Release 2 milestone carries the wormhole illustrative prototype: a card added to an existing milestone, or a new Release 2 milestone, which would change the M9 to M17 range used in SRS section 12 and in `CLAUDE.md`. Re-checked 19 December 2026: no M9 to M17 milestone delivers an experience or 3D work, so a new milestone (M18) was proposed. **Answered 20 December 2026:** the owner approved a new Release 2 milestone, M18 Wormhole illustrative prototype (section 7.1); Release 2 is now M9 to M18. Its experience type is not approved and needs a separate owner decision | Answered |
+| Q19 | Classification data model (section 9.3). It renames the media column `image_class` to `visual_class` and adds `ILLUSTRATIVE_VISUALIZATION`, gives `experience` a `scene_class` and `scene_caption` that are required once published, adds a `POSTER` role on `experience_media`, moves the experience bundle to format version 2 and adds DTO fields additively. **Decided 12 December 2026 (O1 to O4):** model, ◎ ILLUSTRATIVE mark, composite order, F3.6 sphere as illustrative; the black-hole class waits for its documented basis. **Decided in the final review pass (O7 to O9):** the `visual_class` name, exactly one poster for every portal experience, and a reviewed, fill-only classification of existing records. Still open: the poster reference in bundle version 2, the storage of "Hypothetical", and the specification's other open questions (section 13). The final schema and migration plan are still to be reviewed | Migration plan review before M6 classification work |
+| Q20 | Media model for video, 3D models and audio (section 9.3). It requires a class on `VIDEO` and `MODEL_3D`, and adds an `AUDIO` media type with `audio_kind` (recording, sonification, composed) and `duration_ms`. **Decided 12 December 2026 (O5)**, with conditions (section 9.3). Still open, for M7 planning: whether sound plays outside the observatory and how it is referenced (specification Q-C), and where the instrument, mission, dataset and text alternative for content audio are stored (Q-J). Resolves Visitor Plan U10 | Migration plan review before M7 audio work |
 
-Q7 to Q11 from SRS v2 remain as listed there. Nothing blocks writing code for M0 to M8, except that Q17 must be decided before topic-page frontend implementation.
+Q7 to Q11 from SRS v2 remain as listed there. Nothing blocks writing code for M0 to M8, except that Q17 must be decided before topic-page frontend implementation, the reviewed migration plans for Q19 and Q20 before M6 classification work and M7 audio work.
 
 ### 8.5 Provider note
 
@@ -469,7 +500,7 @@ Checked against SRS v2 and the Visual Guide v2 plan:
 
 | Check | Result |
 | --- | --- |
-| Milestones M0 to M17 and their order match SRS v2 section 12 | Matches |
+| Milestones M0 to M18 and their order match SRS v2 section 12 (M18 added to both on 20 December 2026) | Matches |
 | Five evidence labels and the separate research status match SRS FR-04 and FR-32 | Matches |
 | MODEL_PREDICTED limited to predicted values; other ML results use dedicated structures (SRS section 6) | Matches |
 | ML scope is exactly three Labs plus the assistant; no other ML project appears anywhere | Matches |
@@ -477,5 +508,165 @@ Checked against SRS v2 and the Visual Guide v2 plan:
 | Decisions C8 to C20 are each implemented by a section above | Matches |
 | Visual Guide v2 must show the "Model prediction" label and the five evidence labels with research status chips | To check when the guide is written |
 | Homepage direction is unchanged; hero decision V1 is settled (custom 3D render, layered images, Homepage Breakdown v0.2); ember accent (V5) remains open | Open, not blocked |
+| Wormhole illustrative prototype is Release 2 in SRS (FR-07 note, section 12, C22), here (D28, section 7.1, section 1) and in v0.3 section 3; no Release 1 milestone includes it | Matches (19 December 2026). Its milestone is M18 in both (20 December 2026) |
+| Amendment A1 (section 9) keeps M0 to M8 boundaries, pulls no Release 2 work forward, and keeps L4 Journey out of Release 1 | Matches (12 December 2026) |
+| Smooth-scrolling decision V2 closed as native scrolling (VIS-D18) in the Breakdown and Visual Guide | Matches (12 December 2026) |
+| Four visual classes, the `visual_class` column name, scene class, the required poster, audio kind and the "Hypothetical" qualifier are the same in SRS FR-08 and section 6, this section 9.3, Visual Guide sections 14.3 and 14.8, and Breakdown section 3 | Matches (12 December 2026, after the final review pass) |
+| Every v0.3 passage that the A1 model contradicts is recorded as superseded (sections 1, 9.2, 9.3 and 9.6), and v0.3 itself is unchanged | Matches (12 December 2026) |
+| Review decisions VIS-C1 to VIS-C4 applied in the same words to the specification, SRS C21, D27, section 9.1, the performance doc, the Visual Guide and the Visitor Plan | Matches (14 December 2026) |
+| Owner decisions VIS-C5 to VIS-C8 recorded in the specification §2.5 and §13, SRS C21, D27, section 9.1, the Visual Guide, the Homepage Breakdown §8 and the performance doc | Matches (14 December 2026, second update) |
+| VIS-C5 (the companion inside the observatory) against the composite rule R-2 (O3): a companion rendered inside a classified scene caps the scene at artist's impression | **Decided** (15 December 2026, VIS-C9): a companion outside the canvas leaves the class unchanged; drawn inside, R-2 applies |
+| Release 1 schedules one astronaut asset (the M7 hero) and homepage-only scroll choreography, while VIS-C5 and VIS-C6 permit more | **Open** (14 December 2026; specification Q-U). Nothing is added to M6 or M7 until milestone planning decides |
+| Owner decisions VIS-C9 to VIS-C11 recorded in the specification §2.6 and §13, SRS C21, D27, the Visual Guide and the Homepage Breakdown | Matches (15 December 2026) |
+| Homepage scope: v0.3 section 11 puts the home hero in M7 and lists no homepage in M4, while the Homepage Breakdown builds a placeholder hero skeleton in M4 | Matches (15 December 2026, VIS-C11): M4 delivers the functional homepage skeleton, M7 the cinematic homepage |
 
 This document is delta-style: it restates what changed and gives a status for every v0.3 section in section 1. A consolidated full v0.4 copy can be produced after you have reviewed this one.
+
+## 9. Amendment A1: visual and interaction direction (12 December 2026)
+
+The owner approved the direction **Atlas, Instrument and Observatory** (decisions VIS-D11 to VIS-D20) and the resolution of conflicts K1 to K7. The consolidated reference is `Exoverse — Visual and Interaction Specification.md`. The VIS- prefix keeps those decisions apart from this Blueprint's own D1 to D26. Release boundaries are unchanged: M0 to M8 is Release 1 and nothing from M9 to M18 moves earlier.
+
+### 9.1 Frontend 3D architecture (amends v0.3 section 8)
+
+- **Portal.** A topic page (and the homepage Experiences section) shows a portal: a scene-derived poster, a destination title, the class mark supplied by the backend and an "Enter observatory" control. `ExperienceCanvas` still loads with `React.lazy` only after Enter.
+  - No 3D asset (model, texture or other scene asset) loads before the visitor explicitly enters (VIS-C2, 14 December 2026).
+  - Only the viewer code may be prefetched, under the conditions in the specification §7.2.
+- **Full-bleed observatory.** Entering grows the portal into a full-bleed scene with HTML annotations, controls and an information panel layered over it.
+  - The active experience is represented in the URL, so refresh, Back and sharing work.
+  - Close returns to the original page with focus on the opening control.
+  - Route paths are set in the M6 plan.
+  - The site navigation, the visual-class mark with its label and the sources control stay reachable (persistent chrome). Every meaningful interactive 3D object has an accessible HTML twin and an index entry. An always-visible key legend explains the available interactions. All three were approved on 14 December 2026 (VIS-C3).
+- **Camera drift.** Subtle cursor-responsive drift on desktop fine-pointer devices.
+  - The listener is on the canvas only. The only document-level input listener is Escape, while the observatory is open (VIS-C1, 14 December 2026). Page-visibility events are lifecycle events, not input listeners: they pause rendering and stop or suspend sound when the page becomes hidden.
+  - Dragging stays 1:1, and drift stops while dragging.
+  - Off on touch, under reduced motion and under Pause motion.
+- **Rendering on demand.** The scene draws frames only while something changes, and pauses when hidden or off-screen (as v0.3). `WebGLRenderer` is used; WebGPU is not assumed.
+- **Companion (VIS-C5, 14 December 2026).** The astronaut may appear inside the observatory as a restrained companion that recedes when the visitor interacts. Its assets load only after Enter, and outside the observatory it is pre-rendered images only. It is drawn outside the scene canvas unless specification Q-T decides otherwise (Q-T was decided on 15 December 2026 by VIS-C9; see D27). No shell support is scheduled (Q-U), and no dependency is added.
+- **Spatial transitions (VIS-C6, 14 December 2026).** Selected transitions beyond the homepage use native scrolling, at most two animated layers, and the GSAP scope below for page transitions. No canvas or 3D asset is used outside the observatory.
+- **Camera easing.** It runs in the scene's frame loop. GSAP is limited to the hero intro, the pull-back and page transitions. This extends v0.3 section 8, which names only the hero intro and page transitions (section 9.6).
+- **Honest loading.** Progress is computed from a build-time list of asset byte sizes. No invented percentages. The mechanism was approved on 14 December 2026 (VIS-C3); its timing thresholds remain provisional.
+- **Sound (M7).** Web Audio, created only after explicit consent, with a persistent toggle wherever sound can play.
+  - It plays inside the observatory. Whether it plays anywhere else is open (specification Q-C).
+  - Off on every new visit, and never stored.
+  - Stopped when the page is hidden or the experience is left.
+  - Recordings and sonifications presented as content play only from their own control and have a text alternative.
+- **Scrolling.** Native scrolling only; no smooth-scrolling library.
+
+### 9.2 Milestones M6 and M7 (amends v0.3 section 11; boundaries unchanged)
+
+| Milestone | Added scope | Estimate (part-time, not a commitment) |
+| --- | --- | --- |
+| VIS-D16 spike (before M6, development-only) | Measures camera drift, honest byte-based loading and idle rendering on real GPUs. No production route, dependency or data. Results documented. | 3–5 days |
+| M6 | Classification migration (including the `visual_class` rename), DTOs and seed bundle version 2, after the final schema and migration plan are reviewed (section 9.3); reviewed classification of existing records and their posters, in the specified deployment order; removal of the frontend's hard-coded class; portal with scene-derived poster and silent Enter; full-bleed observatory with URL state and focus return; honest loader; render on demand; camera drift; key legend; HTML annotations and index; device matrix | About 5–7 weeks (was 3–4) |
+| M7 | Sound: audio schema after its migration plan is reviewed, consent flow, Web Audio, toggle, visibility handling, credits and tests (zero audio requests and no audio context before consent; silent after reload), plus a licensing review of each sound. Also two-layer homepage parallax and choreography on native scrolling. | About 4–6 weeks (was 2–3) |
+
+The estimates were accepted by the owner on 12 December 2026 (O6) as rough planning figures, not commitments or deadlines. Milestone boundaries and dependencies are unchanged.
+
+**M6 acceptance wording superseded (v0.3 section 11, M6 card):** "black-hole scene labeled 'stylized visualization'" is replaced by:
+- the black-hole scene's class is assigned only after its construction, inputs, assumptions and scientific basis are documented;
+- it is `SCIENTIFIC_VISUALIZATION` only if genuinely derived from stated models and parameters, otherwise `ILLUSTRATIVE_VISUALIZATION` (O4);
+- the scene caption may still say "stylized".
+
+The F3.6 acceptance wording "illustrative visualization" matches the approved class `ILLUSTRATIVE_VISUALIZATION` (O4).
+
+**What drives the increase:**
+- **M6:** the portal and full-bleed shell, the classification migration and the annotation index.
+- **M7:** mainly audio implementation and testing (about 1.5–2 weeks). The original estimate also understated the full homepage choreography and pull-back.
+
+### 9.3 Classification and media data model (approved 12 December 2026, O1 to O5 and O7 to O9; no migration written)
+
+The model is approved. **The final schema and migration plan are reviewed before any migration is written.** Detail is in the specification, section 11.
+
+**Classes:**
+- **Vocabulary:** four visual classes, in order of how directly a visual is grounded in observation and data: `OBSERVATION`, `SCIENTIFIC_VISUALIZATION`, `ILLUSTRATIVE_VISUALIZATION`, `ARTIST_IMPRESSION`.
+  - A composite cannot claim a class more observational than its least observational component.
+  - "Hypothetical" is a qualifier, not a class. How it is stored is decided in the migration plan.
+- **Media files (O7):** a new M6 Flyway migration renames `media_asset.image_class` to `visual_class` and adds `ILLUSTRATIVE_VISUALIZATION`. Existing values are kept.
+  - The V1 migration is never edited.
+  - `ck_media_image_class` is dropped before the rename, because MySQL will not rename a column that a check constraint uses. A replacement check follows: `IMAGE`, `VIDEO` and `MODEL_3D` rows carry a class (interim: `IMAGE` only, if classless video or 3D rows exist; see "Existing records").
+  - The tests that assert the V1 schema are updated in the same commit as the migration. Any M5 code that maps `image_class` (card F5.6) is updated in the same change.
+  - This resolves Visitor Plan U10 for video.
+- **Scenes:** `experience.scene_class` and `experience.scene_caption` describe the scene itself.
+  - A published experience must have both.
+  - **Poster (O8):** every experience presented through the portal has exactly one poster: an `experience_media` link with role `POSTER` to an `IMAGE` rendered from the scene, with the scene's class, alt text, credit and licence. A functional unique index for "at most one" is proposed. Class equality spans two tables, so the validator checks it before writing and the API withholds a poster that fails it, never substituting another image.
+  - The F3.6 neutral sphere is `ILLUSTRATIVE_VISUALIZATION`. The black-hole scene is classed only after its basis is documented.
+
+**Audio (M7 migration):**
+- A new `AUDIO` media type, with a required `audio_kind` (`RECORDING`, `SONIFICATION`, `COMPOSED`) and an optional `duration_ms`. It never has a visual class.
+- The visible credit is built from the audio kind, `creator`, `license` and the source. A recording names its instrument and mission, a sonification its dataset, and composed sound is credited as "sound design". `caption` is a description, not the credit.
+- Provenance uses the `source_url` and `retrieved_at` columns that M5 adds. Where the instrument, mission, dataset and the text alternative for content audio are stored is decided in the M7 migration plan.
+
+**Seed and API:**
+- Experience bundle format version 2 requires `sceneClass`, `sceneCaption` and, for portal experiences, a poster. Classes are never defaulted. Version 1 is rejected once a scene class is required.
+- **Validation is split.** Automated validation covers presence, vocabulary, the poster rules, media type and class rules, and the scene class against linked media files. Human review, recorded with the bundle's approval, covers the composite rule for procedural components and the truth of each class and caption. The validator never claims to have checked procedural components.
+- DTO changes are additive. The new fields are nullable only to survive the deployment order below.
+
+**Existing records (O9):**
+- Existing published experiences, their posters, and existing `VIDEO` and `MODEL_3D` rows are classified only through a separate, reviewed process. It is neither Flyway nor the bundle loader, which never updates a row. The process:
+  - reads a reviewed, version-controlled file;
+  - runs as a dry run by default;
+  - only fills NULL values, and aborts on any conflicting value;
+  - writes only classification fields and poster links;
+  - runs in one transaction.
+- **Deployment order, per environment:**
+  1. audit;
+  2. schema migration with interim checks, and the backend with nullable fields;
+  3. reviewed classification;
+  4. re-audit;
+  5. constraint migration;
+  6. only then the M6 frontend.
+
+  No existing published experience reaches a missing-class state.
+- `VIDEO` or `MODEL_3D` rows created before M6 (for example by M5) are classless under V1 and follow the same path.
+
+**Conditions (O1, O5):**
+- Flyway carries the schema only. Classification values arrive only through the reviewed bundle, the reviewed media path and the reviewed process for existing records.
+- Every target database is audited before the migration is applied; an empty seed folder proves nothing about a database.
+- If the audit finds published experiences, or visual media without a class, the matching final check constraint waits for a later migration, applied after those records are classified through review.
+- No existing published record is overwritten, deleted or silently reclassified.
+- No audio or substantial media in Git.
+- No audio request or audio context before consent.
+
+**v0.3 wording superseded:**
+- the image-kind list in the v0.3 section 19 review checklist ("observation, scientific visualization, artist impression, hypothetical simulation");
+- card F5.6 in v0.3 section 20.
+
+In both places the reviewer now chooses one of the four classes above, adding the "Hypothetical" qualifier where it applies. "Hypothetical simulation" is no longer a class.
+
+**Release 2 compatibility (O5 condition 8):**
+- ML source images, folded views, masks and overlays are images and must carry a visual class. The separate "Model prediction" label still marks model output.
+- `TELEMETRY_SERIES` fits no media type today, and M12 adds a non-visual type with its own forward migration.
+- Neither blocks Release 2. Both are M12 decisions.
+
+### 9.4 Asset hosting
+
+Large textures, models and audio are never stored in Git.
+- Before substantial production assets are integrated, an asset-hosting decision is needed. The plan remains M8's S3 and CloudFront unless an earlier decision is formally approved (Visitor Plan U9).
+- M6 scenes should be procedural where possible.
+- M7 builds and tests sound with mocked audio and local, git-ignored files. Production audio ships with the approved hosting.
+
+### 9.5 L4 Journey (K7)
+
+Continuous travel between celestial destinations is a long-term ambition, **not** part of M6, M7 or Release 1. M10's JPL integration and an orbit visualization do not authorize it. The sequence is:
+
+1. complete Release 1;
+2. complete the relevant Release 2 orbital-data integration;
+3. research and approve the authoritative orbital data model;
+4. establish provenance, epoch, time standard and uncertainty handling;
+5. propose a Blueprint amendment for L4;
+6. obtain approval before implementation.
+
+### 9.6 Further v0.3 passages superseded (final review pass, 12 December 2026)
+
+Blueprint v0.3 is not edited. These passages are superseded here:
+
+| v0.3 passage | Superseded by |
+| --- | --- |
+| Section 2, gap G3: image types "observation, visualization, artist impression, simulation", resolved as "add `image_kind` enum to `media_asset`" | Four visual classes (section 9.3). "Simulation" is not a class; "Hypothetical" is a qualifier. The column is `image_class` in V1 and `visual_class` from M6 |
+| Section 4, media and 3D asset delivery: "Models are Draco/Meshopt-compressed GLB" | Draco, Meshopt or KTX2 only where measured asset sizes justify their decoder cost (specification §12; performance doc). The size target for mobile stays a target to measure |
+| Section 6, ER diagram: `MEDIA_ASSET` field `enum image_kind` | `image_class` in V1; `visual_class` from the M6 migration, with the four values |
+| Section 8, 3D experience architecture: "GSAP is limited to the hero intro and page transitions" | GSAP is limited to the hero intro, the pull-back and page transitions (section 9.1). Reduced motion still switches it off |
+| Section 8, error and fallback table, WebGL row: "Static image or poster with the same caption and image-kind label" (added 15 December 2026) | The visual-class mark with its written label (section 9.3) |
+| Section 11, card F3.5 acceptance: "image carries an image-kind label" (added 15 December 2026) | The image carries its visual-class mark and written label (section 9.3) |
+| Section 11, M4 card: the content curation checklist's "image kind" (added 15 December 2026) | The visual class, with the "Hypothetical" qualifier where it applies (section 9.3) |
+| Section 11, content track C acceptance: "image kind" (added 15 December 2026) | The visual class, as for M4 |

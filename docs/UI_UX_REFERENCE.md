@@ -30,7 +30,7 @@ All example sentences in this section are **illustrative wording, not approved s
 | 1 | Hero | Name, category, evidence label, research status chip, short hook |
 | 2 | Imagine This World | Curated fact cards (planets and exoplanets); other categories use their own card set |
 | 3 | Interactive Comparisons | Only comparisons the data supports |
-| 4 | Primary visual / 3D experience | Existing cinematic experience, unchanged, with static fallback |
+| 4 | Primary visual / 3D experience | Existing cinematic experience with static fallback. From M6 (amended 12 December 2026, K4), a 3D experience appears here as a **portal**: a scene-derived poster, destination title, backend-supplied class mark and "Enter observatory", opening a full-bleed observatory whose state is in the URL |
 | 5 | What we know / What remains unknown | Existing sections |
 | 6 | Explore the Science | Collapsed by default; detailed measurements and provenance |
 | 7 | Discovery and history | Existing section |
@@ -49,7 +49,7 @@ flowchart TD
     H --> I[Sources]
 ```
 
-The primary visual / 3D experience is retained, with its static fallback, between the visitor-friendly cards and comparisons and the "What we know" sections. It is not moved into Explore the Science.
+The primary visual / 3D experience is retained, with its static fallback, between the visitor-friendly cards and comparisons and the "What we know" sections. It is not moved into Explore the Science. From M6 it is a portal rather than a live embedded viewer. Closing the observatory returns the visitor here with keyboard focus on "Enter observatory" (`Exoverse — Visual and Interaction Specification.md`, sections 4 and 5).
 
 The reusable, category-aware topic template is unchanged. Sections are shown only when the topic has content for them. The basic visitor-facing page (hero, fact cards, what we know/unknown, sources) belongs to the topic-page work itself and is not deferred to M6 or M7.
 
@@ -81,7 +81,7 @@ These are UX concepts only; none is implemented here.
 
 | Concept | Behaviour | Scientific rules |
 | --- | --- | --- |
-| Size comparison | Planet beside Earth, Neptune and Jupiter | State when circles are to scale. Any planet image is labelled as an artist's impression (or the relevant image class). Radius, not apparent look, drives the circle |
+| Size comparison | Planet beside Earth, Neptune and Jupiter | State when circles are to scale. Any planet image is labelled as an artist's impression (or the relevant visual class). Radius, not apparent look, drives the circle |
 | Weight calculator | Visitor enters an Earth weight and sees the equivalent at the planet's reference level | Show only when gravity at a scientifically meaningful, documented reference level is available. Explain that mass and weight are not the same (mass is the same everywhere; weight depends on local gravity). State the reference level, assumptions and units. Hide it when meaningful gravity data is unavailable; never compute a surface weight for a planet with no meaningful solid surface unless a reference altitude or pressure level is defined and shown |
 | Year and rotation | Two separate comparisons: how long the planet takes to orbit its star, and how long it takes to rotate | Orbital period is never described as rotation period. Show rotation only when it is known; do not assume tidal locking |
 | Temperature | A temperature with a plain statement of what it represents | An equilibrium temperature is a calculated value, not a measured surface temperature, and is labelled as such (for example "Equilibrium temperature: a calculated estimate, not a measured surface temperature"). State the assumptions **given by the source of that specific value** (typically the assumed albedo, heat redistribution, and the star and orbit inputs used). If the source does not state them, say so; do not substitute generic assumptions. If Exoverse derives the value itself, store and show its inputs and formula. Do not compare it with Earth's surface temperature or imply it describes weather or habitability. Measured or model-based temperatures (for example an observed dayside brightness temperature) are a different quantity and are labelled with their own kind and source |
@@ -130,7 +130,7 @@ Checked against the current code on this date: `TopicDetailDto` provides `hook`,
 
 1. **Structured curated facts per topic**: fact type, visitor-friendly sentence, comparison reference and assumptions. Any confidence wording is derived from the backing measurement's existing `value_kind` and `evidence_label`; a new independent confidence field is not proposed or approved.
 2. **Link to the backing measurement**: each fact references the stored scientific measurement (or measurements) it depends on.
-3. **Image classification on `MediaDto`**: observed, visualization or artist's impression, when media is introduced (SRS FR-08 already requires image class).
+3. **Visual classification on `MediaDto`**: observed, scientific visualization, illustrative visualization or artist's impression, when media is introduced (SRS FR-08 requires a visual class; stored as `visual_class` from M6. Amended 12 December 2026).
 4. **Reviewed reference constants** for Earth, Neptune and Jupiter (radius, mass or gravity, with sources and units).
 5. **Source-of-truth rule**: a curated sentence is generated from, or validated against, its backing measurement so it cannot drift if the measurement changes; a changed measurement flags the fact for re-review.
 6. **Authoring model**: whether facts are written by hand and reviewed, or generated from controlled templates with human review (open; Blueprint Q17).
