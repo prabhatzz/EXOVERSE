@@ -1,0 +1,22 @@
+# Build context filter: everything the image build needs stays, the rest never reaches the builder.
+# Unlike .gitignore, a pattern here matches from the context root only; **/ makes it match at any depth.
+
+# Installed and built output: the build installs and builds its own, and a host node_modules can hold
+# Windows binaries that would not run on Linux.
+node_modules/
+dist/
+
+# End-to-end tests, their output and coverage reports: not part of the production build.
+e2e/
+playwright.config.ts
+playwright-report/
+test-results/
+coverage/
+
+# Logs, local environment files (they can hold secrets) and editor settings.
+**/*.log
+**/.env
+**/.env.*
+.idea/
+.vscode/
+*.iml
