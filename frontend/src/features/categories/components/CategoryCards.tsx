@@ -1,11 +1,7 @@
 import { Link } from "react-router";
 import { exploreHref } from "../../explore/url";
+import { publishedTopicsLabel } from "../format";
 import { useCategories } from "../hooks";
-
-export function publishedTopicsLabel(count: number): string {
-  if (count === 0) return "No published topics yet";
-  return count === 1 ? "1 published topic" : `${count} published topics`;
-}
 
 // A collection with published topics links to its Explore page; one without has nothing to show, so no link.
 export function CategoryCards() {

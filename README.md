@@ -174,10 +174,21 @@ Requires Node.js 22.13.0 or newer. From `frontend/`:
 npm ci          # install exactly what package-lock.json records
 npm run dev     # http://localhost:5173; /api is proxied to the backend on http://localhost:8080
 npm run typecheck
+npm run lint    # ESLint, recommended rules (frontend/eslint.config.js); warnings fail it too
 npm test        # Vitest + React Testing Library + MSW (mocks exist only in tests)
 npm run build
 npm run e2e     # Playwright journey test against the real stack; see frontend/e2e/README.md
 ```
+
+**Two TypeScript packages.** The type check and the build use TypeScript 7, installed under the alias
+`typescript-7`. typescript-eslint still needs the TypeScript 6.0 compiler API, which TypeScript 7.0 does not
+ship, so the package name `typescript` is an alias of `@typescript/typescript6`, used only by the linter.
+Both install a `tsc` command, so `npx tsc` may run either version: use `npm run typecheck`, which runs
+TypeScript 7 by its path. Upgrade TypeScript through the `typescript-7` entry. Once typescript-eslint
+supports TypeScript 7 ([typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)),
+return to a single `typescript` entry. (The alias is not named `@typescript/native`, the name in the
+TypeScript 7.0 announcement, because typescript-eslint 8.76 already reserves that name for TypeScript 7.1 or
+newer, and npm 10 and 11 then resolve the tree differently.)
 
 ## 🛠️ Project Status
 
