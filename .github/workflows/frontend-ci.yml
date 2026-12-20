@@ -47,3 +47,12 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      # Builds frontend/Dockerfile without pushing it anywhere (Technical Blueprint v0.3, M2: CI builds
+      # both Docker images). Publishing images to a registry is M8 work.
+      - name: Build the frontend Docker image
+        run: docker build --tag exoverse-web:ci .
+
+      # The Vite dev server image used by docker compose up (infrastructure/docker/docker-compose.override.yml).
+      - name: Build the frontend development image
+        run: docker build --file Dockerfile.dev --tag exoverse-frontend-dev:ci .

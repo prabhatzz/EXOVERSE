@@ -39,3 +39,8 @@ jobs:
       - name: Build and run tests
         working-directory: backend
         run: ./mvnw --batch-mode clean verify
+
+      # Builds backend/Dockerfile without pushing it anywhere (Technical Blueprint v0.3, M2: CI builds
+      # both Docker images). Publishing images to a registry is M8 work.
+      - name: Build the backend Docker image
+        run: docker build --tag exoverse-api:ci backend

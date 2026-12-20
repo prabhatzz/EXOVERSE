@@ -1,0 +1,39 @@
+# Development settings. `docker compose up`, run in this folder, merges this file into docker-compose.yml
+# automatically; naming files with -f (as the production and MySQL-only commands do) leaves it out.
+services:
+  api:
+    environment:
+      # application-local.yml: debug logging for com.exoverse, and health details that show the database.
+      SPRING_PROFILES_ACTIVE: local
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+  # The Vite dev server (frontend/Dockerfile.dev) with frontend/src mounted from your checkout: edits made
+  # in your editor reach the browser through hot module replacement. /api is proxied to the api service.
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile.dev
+      secrets:
+        - extra_ca
+    image: exoverse-frontend-dev:local
+    # A minimal init process forwards the stop signal to Vite, so `docker compose stop` is immediate.
+    init: true
+    environment:
+      EXOVERSE_API_PROXY_TARGET: http://api:8080
+      # File-change events from a Windows or macOS folder don't reliably reach a Linux container,
+      # so Vite's watcher polls the mounted files instead.
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
+    volumes:
+      - ../../frontend/src:/app/src
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    depends_on:
+      - api
+
+secrets:
+  # Optional: the CA certificate (PEM text) of a TLS-inspecting proxy, for npm during the image build.
+  # Unset, the build uses the image's own CA store. See .env.example.
+  extra_ca:
+    environment: EXOVERSE_EXTRA_CA_CERT_PEM
