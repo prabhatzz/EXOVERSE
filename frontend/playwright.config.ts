@@ -8,7 +8,12 @@ import { e2eJdbcUrl, rootPassword } from "./e2e/db";
  * (8080, 5173), so both can run at once. Requires the local MySQL container; see e2e/README.md.
  * CI (.github/workflows/e2e.yml) runs this same configuration with CI=true: no server is reused, and an
  * HTML report is written for the job to upload when it fails.
+ *
+ * E2E_BASE_URL, when set, names an application that is already running (CI's Docker job and the offline
+ * demonstration use the Nginx image): the same tests run against it, and Playwright starts no server.
+ * That application's API must use the `exoverse_e2e` database, because the setup step replaces its rows.
  */
+const RUNNING_APP_URL = process.env.E2E_BASE_URL;
 const BACKEND_PORT = 18080;
 const FRONTEND_PORT = 5174;
 const BACKEND_DIR = path.resolve(import.meta.dirname, "../backend");
@@ -21,14 +26,14 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://localhost:${FRONTEND_PORT}`,
+    baseURL: RUNNING_APP_URL ?? `http://localhost:${FRONTEND_PORT}`,
     trace: "retain-on-failure",
   },
   projects: [
     { name: "seed", testMatch: /seed\.setup\.ts/ },
     { name: "chromium", use: { ...devices["Desktop Chrome"] }, dependencies: ["seed"] },
   ],
-  webServer: [
+  webServer: RUNNING_APP_URL ? [] : [
     {
       command: `"${MAVEN_WRAPPER}" -q spring-boot:run`,
       cwd: BACKEND_DIR,

@@ -1,0 +1,22 @@
+# Development image: the Vite dev server for infrastructure/docker/docker-compose.override.yml.
+# The production image is built from Dockerfile.
+FROM node:22-trixie-slim
+
+WORKDIR /app
+
+# Dependencies are installed here, for Linux. Compose mounts only src/ over this folder, so the
+# node_modules of your own checkout (built for Windows or macOS) is never used in the container.
+# After changing package.json or package-lock.json, rebuild: docker compose up -d --build frontend
+# The optional build secret extra_ca is a TLS-inspecting proxy's CA certificate (see Dockerfile).
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=extra_ca \
+    if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi \
+    && npm ci --no-audit --no-fund
+
+COPY index.html tsconfig.json vite.config.ts ./
+COPY src ./src
+
+EXPOSE 5173
+
+# --host 0.0.0.0 listens on the container's network, so the published port reaches it.
+CMD ["./node_modules/.bin/vite", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]

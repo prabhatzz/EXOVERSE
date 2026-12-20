@@ -1,0 +1,39 @@
+# The network-disconnected demonstration (OFFLINE_DEMO.md): the production images with no route to the
+# internet. Run it only through offline-demo.mjs, which names the three files in this order:
+#   docker-compose.yml, docker-compose.prod.yml, docker-compose.offline.yml
+# Its own project name keeps it apart from the development stack: its containers, network and database
+# volume are separate, so it never touches exoverse-mysql or docker_exoverse_mysql_data.
+name: exoverse-offline
+
+services:
+  mysql:
+    container_name: exoverse-offline-mysql
+    # Not published: the harness reaches MySQL with docker exec, and the API by service name.
+    ports: !reset []
+    networks:
+      - offline
+
+  api:
+    # root, as for the end-to-end tests on the host (frontend/playwright.config.ts): the harness switches
+    # the API between the journeys' database and the demonstration database, which it creates on first use.
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${OFFLINE_DATABASE:-exoverse_e2e}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-exoverse_root_password}
+    networks:
+      - offline
+
+  web:
+    # Nginx is the one service on a second network, only so that its port can be published to this
+    # machine: Docker publishes no port from an internal network. It serves files and forwards to the API.
+    ports: !override
+      - "127.0.0.1:${OFFLINE_WEB_PORT:-8082}:80"
+    networks:
+      - offline
+      - host-facing
+
+networks:
+  # internal: Docker gives this network no gateway, so nothing on it can reach the internet or the host.
+  offline:
+    internal: true
+  host-facing: {}

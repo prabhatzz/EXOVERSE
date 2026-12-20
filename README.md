@@ -124,6 +124,48 @@ Machine learning development, datasets, experiments and model training live in a
 
 **exoverse-ml**
 
+## 🐳 Run Exoverse with Docker Compose
+
+Requires Docker with Compose v2. The Compose files are in `infrastructure/docker/`.
+
+**Development:** MySQL, the API, and the Vite dev server with hot module replacement. Stop any
+`npm run dev` or Spring Boot you run yourself first, because Compose uses the same ports. From
+`infrastructure/docker/`:
+
+```powershell
+docker compose up --build   # the first time, and after changing backend code or frontend dependencies
+docker compose up           # every other time (add -d to run it in the background)
+```
+
+From the repository root, the same command is `docker compose --project-directory infrastructure/docker up`.
+
+- http://localhost:5173: the app. Edit files under `frontend/src` in your editor, and the browser updates
+  through hot module replacement. `/api` is proxied to the API.
+- http://localhost:8080/actuator/health: the API's health, including its MySQL connection.
+- MySQL on `127.0.0.1:3306` (this machine only), with its data in the named volume `docker_exoverse_mysql_data`.
+
+After changing backend code, rebuild the API with `docker compose up -d --build api`. After changing
+`package.json`, `package-lock.json`, `index.html` or `vite.config.ts`, rebuild the frontend with
+`docker compose up -d --build frontend`.
+
+`docker compose stop` stops the services, and `docker compose down` also removes their containers. Both keep
+the database volume. Only `docker compose down -v` deletes it, with all its data.
+
+**Production images:** Nginx serves the built frontend and forwards `/api` and `/actuator/health` to the
+API. From `infrastructure/docker/`:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build   # http://localhost:8081
+```
+
+Ports and MySQL credentials come from the environment or an uncommitted `.env` file in
+`infrastructure/docker/` (see `.env.example` there). A new database volume starts empty, because no approved
+seed bundle exists yet.
+
+`infrastructure/docker/OFFLINE_DEMO.md` describes the network-disconnected demonstration harness
+(`node infrastructure/docker/offline-demo.mjs`), which runs these images with MySQL and the API cut off from
+the internet, and the physical disconnection that the M3 demonstration needs.
+
 ## 💻 Frontend (local)
 
 Requires Node.js 22.13.0 or newer. From `frontend/`:

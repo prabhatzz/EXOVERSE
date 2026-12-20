@@ -1,3 +1,12 @@
+# Exoverse local stack. This file is shared by every configuration:
+#   docker compose up              (run in this folder) development: Compose also merges
+#                                  docker-compose.override.yml (MySQL, the API and the Vite dev server)
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
+#                                  the production images: Nginx serves the built frontend
+#   docker compose -f docker-compose.yml up -d mysql
+#                                  MySQL only, for servers run on the host (as the end-to-end tests do)
+# Settings come from the environment or an uncommitted .env file in this folder (see .env.example).
+# The defaults below are local development placeholders, not secrets.
 services:
   mysql:
     image: mysql:8.4
@@ -10,7 +19,10 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-exoverse_root_password}
       TZ: UTC
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      # Published for tools and servers on the host (the end-to-end tests, the seed CLI, a database client),
+      # on the loopback address only, so other machines on the network cannot reach the database.
+      # Containers reach it as mysql:3306 on the Compose network, which this setting does not affect.
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
@@ -23,6 +35,26 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  # The Spring Boot API, built from backend/Dockerfile. It starts once MySQL is healthy and reaches it by
+  # service name (Technical Blueprint v0.3, "Docker (taught in M1)").
+  api:
+    build: ../../backend
+    image: exoverse-api:local
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-exoverse}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      DB_USERNAME: ${MYSQL_USER:-exoverse}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-exoverse_dev_password}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    # Healthy only while /actuator/health is UP, which includes a live MySQL connection.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
 
 volumes:
   exoverse_mysql_data:
