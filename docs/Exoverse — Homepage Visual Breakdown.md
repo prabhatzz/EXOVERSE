@@ -5,11 +5,31 @@ The homepage should feel like walking into an observatory's private archive: cin
 
 **v0.2 update (24 November 2026).** Hero decision V1 is settled: the hero is a custom 3D composition, rendered offline from properly licensed assets and delivered as optimized layered images, with an optional short loop later. The astronaut is seen from behind or in three-quarter view, looking toward a dramatic planet horizon. Headline, navigation, buttons and annotations stay live frontend elements, never part of the artwork. The six-section structure, type system, palette and all other decisions are unchanged. What changed: a new "Hero artwork" passage in section 3, the hero layers and placement in 5.1 (and the wireframe), the hero rows in section 7, one performance rule in section 9, and V1 plus the open questions in section 10. Revised after review the same day: the palette is now the same token set as the Visual Guide (ember removed), Featured Worlds and the pull-back no longer centre on one planet, and the navigation shows only features that exist (section 4).
 
+**Amendment, 12 December 2026 (owner decisions VIS-D12, VIS-D18, K1, K3 to K5; see `Exoverse — Visual and Interaction Specification.md`).**
+
+- **Animation budget:** the "at most two" rule now counts independently animated layers across pointer, scroll, drift, intro and loop together. The hero's pointer and scroll motion is limited to two layers (sections 2, 5.1, 6).
+- **Experiences section:** it becomes a portal into a full-bleed observatory (sections 5.5, 8).
+- **Scrolling:** native scrolling replaces the smooth-scrolling library, which closes V2 (sections 6, 10).
+- **Visual class** (formerly "image class"): a fourth class, Illustrative visualization (◎), is added, with the composite order, the "Hypothetical" qualifier and separate scene classes. Decisions O1 to O4 (sections 3, 5.7, 8). After the owner's final review pass (O7 to O9): the stored name is `visual_class`, the composite rule is worded as a ceiling, and every portal experience has exactly one poster (sections 3, 5.5, 9, 10). Decision Q-H / VG-Q10: an artist's impression is no longer drawn with a dashed outline (section 3). Clarified 14 December 2026 (VG-Q11): the restriction covers visual-class marks only, and dashed styling elsewhere (the Model prediction and AI-generated chips) is unchanged.
+
+Nothing else changed.
+
+**Amendment, 14 December 2026 (owner decisions VIS-C5 and VIS-C6; specification §2.5).**
+
+- **The astronaut as a companion:** the hero astronaut also recurs beyond the homepage as the visitor's travel companion, including restrained moments inside the observatory (section 8). The hero itself is unchanged: V1 stands, and option C (a live 3D astronaut) stays deferred for the hero (section 3).
+- **Spatial transitions:** selected spatial transitions are allowed on Explore, topic pages and between experiences, in addition to the homepage choreography (section 8). The pull-back is kept as the only pinned sequence.
+
+Nothing else changed.
+
+**Amendment, 15 December 2026 (owner decision VIS-C11; specification §2.6).** The build order in this document is confirmed: M4 delivers the functional homepage skeleton (a basic layout, navigation, the Explore section, category cards and the placeholder hero); M7 delivers the final astronaut artwork, the advanced hero animation, the scroll-linked choreography and the final polish. The functional homepage is not delayed until M7. The section 8 Experiences row now states that the persistent chrome stays reachable (VIS-C3).
+
 **Amendment, 19 December 2026 (records earlier owner decisions; no new decision).** Two decisions taken before the 16 December amendment of section 3 are recorded here with their original dates:
 - **V2, closed by VIS-D18 (12 December 2026):** native browser scrolling only; no Lenis or other global smooth-scrolling library (sections 6 and 10).
 - **Q-H / VG-Q10 (12 December 2026), scope clarified by Q-M / VG-Q11 (14 December 2026):** an artist's impression is shown by ○ and its written label, never with a dashed outline. The restriction covers visual-class marks only; dashed styling elsewhere (the Model prediction and AI-generated chips) is unchanged (section 3).
 
 Definitions: Visual Requirements & Design Guide v2.0, sections 14.3, 14.5 and 16. Section 10 also notes that the M4 homepage skeleton is now built. Nothing else changed.
+
+**Amendment, 20 December 2026 (restoration; no new decision).** The amendments dated 12, 14 and 15 December 2026 above, and the text they describe, were written on those dates and committed on 20 December 2026, together with the Visual and Interaction Specification, whose owner review is pending. Sections 3, 5.5 and 8 keep the 16 and 19 December 2026 annotations, which recorded the same decisions while that text was uncommitted. Nothing else changed.
 
 ## 1. Design intent
 
@@ -67,13 +87,15 @@ The palette is almost entirely navy and black, with one ice-blue accent doing mo
 
 - One glow only: the atmospheric edge of a planet. Borders stay 1 px hairlines, with no glowing outlines.
 - Backdrop blur only on the navigation bar.
-- At most two elements animate at the same time in any viewport.
-- Durations 600 to 900 ms, ease-out. Nothing loops except the hero's slow drift (under 12 px of travel).
+- At most two elements animate at the same time in any viewport. *(Amended 12 December 2026, VIS-D12.)* This counts **independently animated layers** across every source at once: pointer, scroll, drift, the load reveal and any loop. Pointer and scroll offsets are applied to the same layers, so together they can never animate a third. Static layers may be stacked to build depth.
+- Durations 600 to 900 ms, ease-out. Nothing loops except the hero's slow drift (under 12 px of travel). The drift belongs to the astronaut layer and counts toward the two.
 - Amber and violet are never decorative: amber only for caution and Hypothesis or Speculative labels, violet only for secondary emphasis.
 
 ## 3. Imagery system
 
-Every image on the site belongs to exactly one of **four** visual classes and carries a tag that says so. The tag is shape plus words, never colour alone, and the symbol never appears without its written label.
+Every image on the site belongs to exactly one of **four** classes and carries a tag that says so (amended 12 December 2026, decisions O1 to O4; see `Exoverse — Visual and Interaction Specification.md` §11). The tag is shape plus words, never colour alone, and the symbol never appears without its written label.
+
+The classes are ordered by how directly the visual is grounded in observation and scientific data, not by visual quality: Observed, then Scientific visualization, then Illustrative visualization, then Artist's impression.
 
 *(Amended 16 December 2026, recording owner decisions O1 to O3, O7 and O8 of 12 December 2026.)* The single definition of the classes is now Visual Guide v2.0 section 14.3. It governs wherever this section differs, and it covers:
 - the order of the classes;
@@ -83,26 +105,24 @@ Every image on the site belongs to exactly one of **four** visual classes and ca
 - the required poster;
 - the stored name, `visual_class`.
 
-This section keeps the design-facing summary and the typical sources. Not changed by this amendment:
-- the dashed outline on artist's impressions in the table below (since corrected by the amendment of 19 December 2026, Q-H / VG-Q10);
-- the rule on planets with no real image;
-- Featured Worlds' three plates "one per image class" (section 5.3), written when there were three classes. Which classes the three plates show is open; decide it with HB-Q2.
+This section keeps the design-facing summary and the typical sources. Since the 16 December 2026 amendment was written, the restored 12 December 2026 text has also settled two items that it listed as unchanged: the dashed outline on artist's impressions is removed (Q-H / VG-Q10, table below), and the rule on planets with no real image is amended (O4, rules below). Which classes the three Featured Worlds plates show (section 5.3), written when there were three classes, is still open: HB-Q5, decided with HB-Q2.
 
 | Class | Tag | What it means | Typical sources |
 | --- | --- | --- | --- |
 | Observed | ● OBSERVED | Light actually recorded by a telescope, spacecraft or astronaut. Colour processing allowed, stated in the caption | NASA photograph, Hubble, JWST, rover and orbiter images |
-| Scientific visualization | ◐ VISUALIZATION | Built from real data: a map, a model, a plotted orbit, an enhanced-colour composite of measurements | NASA Scientific Visualization Studio, our own 3D scenes driven by catalogue values |
-| Illustrative visualization | ◎ ILLUSTRATIVE | An explanatory or illustrative rendering that makes no claim about the actual surface or appearance (added 16 December 2026, O1 to O3) | Diagrams that explain scale or geometry |
+| Scientific visualization | ◐ VISUALIZATION | Genuinely derived from stated scientific data, models and parameters: a map, a model, a plotted orbit, an enhanced-colour composite of measurements | NASA Scientific Visualization Studio, our own 3D scenes only where they are genuinely derived from stated values |
+| Illustrative visualization | ◎ ILLUSTRATIVE | An explanatory or illustrative rendering that makes no claim about the actual surface or appearance (added 12 December 2026) | The neutral, gridded F3.6 planet sphere; diagrams that explain scale or geometry |
 | Artist's impression | ○ ARTIST'S IMPRESSION | Imagined from limited data, or any composite that includes imagined elements. Shown with the ○ symbol and its written label, never with a dashed outline: no visual-class mark or its classification treatment uses one (decided 12 December 2026, Q-H / VG-Q10; scope clarified 14 December 2026, VG-Q11; recorded 19 December 2026) | Exoplanet concepts, the hero composition |
 
 **Rules.**
 
-- A composite cannot claim a class more observational than its least observational part (amended 16 December 2026, O3). It may be classed less observational, never more. The hero contains imagined elements, so it can be no more than an artist's impression, even though the astronaut is a photograph.
-- "Hypothetical" is a separate qualifier shown beside the tag. It is not a fifth class and never replaces the class (amended 16 December 2026, O3).
+- A composite cannot claim a class more observational than its least observational part (amended 12 December 2026). It may be classed less observational, never more. The hero contains imagined elements, so it can be no more than an artist's impression, even though the astronaut is a photograph.
+- "Hypothetical" is a separate qualifier shown beside the tag. It is not a fifth class and never replaces the class (amended 12 December 2026).
+- A procedurally generated 3D scene has its own scene class, recorded on the experience by the backend, separate from the class of any media file it uses. Every experience presented through a portal has exactly one poster, rendered from its scene and carrying the scene's class; no substitute image is ever shown in its place (amended 12 December 2026).
 - The tag is always visible on desktop and touch, bottom-left of the image, in the annotation style. It is never hover-only.
 - Selecting the tag opens a small panel: a one-sentence explanation of the class, the credit, the source link and the licence.
-- The tag, credit and licence come from the reviewer-recorded image kind, credit and licence on each media asset in the blueprint. The frontend never decides the class.
-- A planet with no real image (every exoplanet) is only ever shown as an artist's impression, and the page says so near the image.
+- The tag, credit and licence come from the reviewer-recorded visual class (`visual_class`; amended 12 December 2026), credit and licence on each media asset in the blueprint. The frontend never decides the class.
+- A planet with no real image (every exoplanet) is never shown as an observation, or as a scientific visualization of its appearance. *(Amended 12 December 2026, O4.)* A depiction of its imagined appearance is an artist's impression; a neutral explanatory rendering that claims no surface or appearance (such as the F3.6 sphere) is an illustrative visualization. The page says which, near the image.
 **Hero astronaut: three ways to source it.** This is the single most important asset on the site. Decided on 24 November 2026 (V1): option B, extended to a full custom composition; see "Hero artwork" below.
 
 | Option | What it is | For | Against |
@@ -149,7 +169,7 @@ NASA's media guidelines say its imagery is generally not copyrighted, that the a
 **Static first, loop second.**
 
 - The static layered hero is the real hero. It is what slow connections, reduced-motion visitors, Save-Data users and visitors without JavaScript see.
-- An optional loop may be added later: a seamless 5 to 8 second muted clip of the background plate only (star twinkle, slow nebula drift, faint limb shimmer), in WebM with an MP4 fallback, desktop only, about 1.5 MB at most. The astronaut keeps its own CSS drift and pointer parallax instead of being baked into the video, so it stays sharp and transparent.
+- An optional loop may be added later: a seamless 5 to 8 second muted clip of the background plate only (star twinkle, slow nebula drift, faint limb shimmer), in WebM with an MP4 fallback, desktop only, about 1.5 MB at most. The astronaut keeps its own CSS drift and pointer parallax instead of being baked into the video, so it stays sharp and transparent. While the loop plays it counts as one animated layer, so under the two-layer budget (section 2) the planet group holds still and only the astronaut moves.
 - The video starts loading only after first paint, only when the visitor has not asked for reduced motion or data saving, and only while the tab is visible. The static plate is its poster frame, so nothing jumps when it starts. If it fails to load, nothing changes on screen.
 - A visible "Pause motion" control stops the loop and the drift, because automatically starting motion that lasts more than five seconds needs a way to pause it (WCAG 2.2, success criterion 2.2.2). The choice is remembered.
 - Reduced motion means static layers with no drift, no parallax, no loop, and the load sequence replaced by one 200 ms fade. Text sits on a soft scrim wherever the artwork could push contrast below 4.5:1.
@@ -179,7 +199,7 @@ The page moves through emotion, trust, proof, wonder, depth and action in six se
 | — | Navigation | Orient; open search | Fixed, 72 px | None | Minimal |
 | 01 | Threshold (hero) | Create the feeling; state the promise | 100 vh | Astronaut with floating planets | Low |
 | 02 | Premise | Say what Exoverse is and why it can be trusted | About 100 vh | Oversized statement | Low |
-| 03 | Featured worlds | Prove the depth with three topic plates | About 180 vh | One plate per image class | Medium |
+| 03 | Featured worlds | Prove the depth with three topic plates | About 180 vh | One plate per visual class (see HB-Q5) | Medium |
 | 04 | Pull-back | Make scale felt: Earth outward to a distant system | 300 vh, pinned | Crossfading layered imagery with a distance counter | Medium |
 | 05 | Experiences | Preview the interactive 3D | About 100 vh | Poster frame of a 3D scene | Low |
 | 06 | The index | Start exploring: search and categories | About 100 vh | Typographic index with hover image | Medium |
@@ -219,9 +239,13 @@ Desktop is described first (1440 by 900 design size); section 7 covers other siz
 
 **Interactions.**
 
-- Load (under 2 seconds, skipped for reduced motion): stars fade in, planets drift in from 24 px away with 120 ms staggers, headline lines reveal upward, the astronaut fades in with a 3% settle, leader lines draw last.
-- Pointer (desktop only): layers shift opposite to the cursor, astronaut up to 6 px and planets 12 to 24 px by depth; the headline stays still.
-- Scroll: the headline travels slower than the planets, the astronaut rises slightly, and the limb glow brightens into section 02.
+- Load (under 2 seconds, skipped for reduced motion). *Amended 12 December 2026:* sequenced so that no more than two layers animate at once:
+  1. the background plate (stars, nebula, horizon) fades in;
+  2. the headline lines reveal upward while the planet group drifts in from 24 px away as one group;
+  3. the astronaut fades in with a 3% settle while the leader lines draw.
+- Pointer (desktop, fine pointer only). *Amended:* exactly two layers shift opposite to the cursor: the astronaut (up to 6 px) and the **planet group**, the small floating bodies moving together as one layer by a single offset within 12 to 24 px. The headline, plate and limb glow stay still.
+- Scroll. *Amended:* the same two layers carry the scroll choreography, with the astronaut rising slightly and the planet group travelling at its own depth. Pointer and scroll offsets are added together on those layers, so they never animate a third. The headline, plate and limb glow move only with the page's native scroll; the glow no longer brightens on its own.
+- Reduced motion or "Pause motion": static layers, as in section 6.
 - Hover or focus on a planet: its leader line and tag appear; the planet has a visible focus ring for keyboard users.
 
 ![hero wireframe · 6 annotated parts, desktop](media/Exoverse---Homepage-Visual-Breakdown-v02.png)
@@ -246,7 +270,7 @@ The astronaut (strong outline) overlaps only the last letters of the headline's 
 
 ### 5.3 Featured worlds, about 180 vh
 
-**Purpose.** Prove there is real content behind the picture with three topic plates, one per image class.
+**Purpose.** Prove there is real content behind the picture with three topic plates, one per visual class (see HB-Q5).
 
 - **Layout.** Three plates staggered on the grid so the eye zigzags down the page: plate A columns 1 to 7; plate B columns 9 to 12, starting about 20 vh lower; plate C columns 4 to 10, lower again. Each plate is an image in a 1 px hairline frame (square corners, unlike the rounded frames in the references) with the image tag bottom-left.
 - **Under each image.** Index number in mono, card title (32 px), one line of description, one key measurement with its "N measurements" link (the same summary the topic page's measurements panel uses), and an "Open world" link.
@@ -277,8 +301,12 @@ The astronaut (strong outline) overlaps only the last letters of the headline's 
 
 **Purpose.** Show what only a browser can do, without paying for it on first load.
 
-- **Layout.** Left (columns 1 to 5): the section title with one italic word and two lines of copy. Right (columns 6 to 12): a 16:9 poster frame in a hairline frame, tagged with the poster's class, which always equals its scene's class (amended 16 December 2026, O8; Visual Guide section 14.3). Every experience shown here has exactly one poster. Beneath, a plain text list of two or three experiences with a mono number and one line each. Names are illustrative until the Experiences page scope from the SRS and the M6 plan is final.
-- **Interaction.** The poster is a still. A single "Enter" control loads the 3D scene on request: a dynamically imported React Three Fiber chunk, then drag to rotate. It never autoplays.
+- **Layout.** Left (columns 1 to 5): the section title with one italic word and two lines of copy. Right (columns 6 to 12): a 16:9 poster frame in a hairline frame, tagged with the poster's class, which always equals its scene's class as supplied by the backend (amended 12 December 2026, O8; recorded 16 December 2026; Visual Guide section 14.3; for example ◎ ILLUSTRATIVE for the F3.6 sphere). Beneath, a plain text list of two or three experiences with a mono number and one line each. Names are illustrative until the Experiences page scope from the SRS and the M6 plan is final.
+- **Interaction.** The poster is a still. *(Amended 12 December 2026, K4.)* The frame is a **portal**: a poster rendered from the scene, the destination title, its class mark and one "Enter observatory" control. Every experience shown here has exactly one poster (O8).
+  - Enter loads the 3D scene on request (a dynamically imported React Three Fiber chunk) and grows the frame into the **full-bleed observatory**. The scene never runs inside the small frame.
+  - The active experience is in the URL, so refresh, Back and sharing work.
+  - Close returns to this section with keyboard focus on Enter.
+  - It never autoplays.
 - **Fallbacks.** The poster stays, with a link to the topic page, when WebGL is unavailable, when the browser asks to save data, or on low-power devices.
 - **Honesty.** Orbits and sizes are drawn from catalogue values. When distances or sizes are not to scale, a caption says so in the scene.
 
@@ -306,7 +334,7 @@ Motion carries the cinematic feel, but only the pull-back takes control of scrol
 | Moment | What happens | Duration | With reduced motion |
 | --- | --- | --- | --- |
 | Hero load | Layered reveal: stars, planets, headline, astronaut, leader lines | Under 2 s | Everything visible at once |
-| Pointer parallax | Layers shift 6 to 24 px opposite the cursor, desktop only | Continuous | Off |
+| Pointer parallax | Two layers (astronaut, planet group) shift 6 to 24 px opposite the cursor, desktop fine pointer only | Continuous | Off |
 | Scroll reveals | Upward mask wipe on plates and headlines | 700 ms | Plain fade, 200 ms |
 | Pull-back | Pinned, scrubbed crossfade through four stages | Tied to scroll | Four stacked static panels |
 | Route change | Plate image grows into the topic page's opening image (View Transitions API where supported) | About 500 ms | Instant |
@@ -316,6 +344,7 @@ Motion carries the cinematic feel, but only the pull-back takes control of scrol
 **Rules.**
 
 - Animate only transform and opacity.
+- At most two independently animated layers at any moment, counting pointer, scroll, drift, the load reveal and any loop together (section 2).
 - The native scrollbar stays visible. Keyboard scrolling, anchor links and browser find keep working.
 - Scrolling is the browser's own. No Lenis or other global smooth-scrolling library is used (decision V2, closed 12 December 2026 by VIS-D18). The pull-back's pin and scrub work on top of native scrolling.
 - The pull-back has a "Skip" link before it for keyboard and screen-reader users.
@@ -345,11 +374,11 @@ The four pages share one system and differ only in how much cinema they use. Her
 
 | Element | Home | Explore | Topic details | Experiences |
 | --- | --- | --- | --- | --- |
-| Opening | Full-screen layered hero | Compact header: mono page label, section-size title, search and filters | About 70 vh opening image with the topic title; 3 key measurements annotated in the margin with leader lines | Full-bleed scene frame with minimal chrome |
+| Opening | Full-screen layered hero | Compact header: mono page label, section-size title, search and filters | About 70 vh opening image with the topic title; 3 key measurements annotated in the margin with leader lines | Full-bleed observatory, entered from a portal, with minimal chrome (amended 12 December 2026, K4); the navigation, the visual-class mark, the sources control and the key legend stay reachable (VIS-C3; amended 15 December 2026) |
 | Layout | Asymmetric plates and statements | Plates on the 12-column grid in a staggered rhythm; related-topic graph from M4 | Prose column plus margin annotations; measurements panel in plate style; related topics as a plate row | Scene fills the screen; annotations overlay the scene |
-| Image tag | Every image | Every thumbnail | Every image, including the opening image | The scene itself, tagged visualization |
+| Image tag | Every image | Every thumbnail | Every image, including the opening image | The scene itself, tagged with its scene class from the backend (amended 12 December 2026) |
 | Type | Hero display plus section display | Section display for titles only | Section display for the title; body at 17 to 18 px | Mono annotations only |
-| Motion | Full choreography (section 6) | Reveals and hover only | Reveals, shared-image transition in | Scene controls only |
+| Motion | Full choreography (section 6) | Reveals and hover; selected spatial transitions where they improve the journey (amended 14 December 2026, VIS-C6) | Reveals, shared-image transition in; selected spatial transitions into the experience (amended 14 December 2026, VIS-C6) | Scene controls, plus subtle cursor-responsive camera drift on desktop fine pointers (off for touch, reduced motion, Pause motion and while dragging; amended 12 December 2026, K3) |
 | Data display | Counts and one measurement per plate | Counts per category | Measurements with provenance and the "Studies differ" rule | Orbital values from the same records |
 
 **Rules that hold everywhere.**
@@ -358,6 +387,11 @@ The four pages share one system and differ only in how much cinema they use. Her
 - One italic serif word per headline at most.
 - Each page has one cinematic image moment, not several competing ones.
 - Annotation lines are used only where they point at something real.
+- (Amended 14 December 2026, VIS-C5, VIS-C6) **The companion and spatial transitions.**
+  - The hero astronaut may recur on every page as a travel companion. It belongs to the page's one cinematic moment rather than adding a competing one, and it never covers text, labels, leader lines or controls.
+  - Outside the observatory it is a pre-rendered image, and any image containing it is at most ○ Artist's impression.
+  - Inside the observatory it stays at the edge of the view and recedes when the visitor interacts.
+  - Spatial transitions keep native scrolling and the two-layer budget. Each can be interrupted, respects reduced motion and keeps Back and Forward working.
 
 ## 9. Performance, accessibility and licensing
 
@@ -375,6 +409,7 @@ The four pages share one system and differ only in how much cinema they use. Her
 - Decorative layers (stars, grid, ticks) are hidden from screen readers. Informative images get alt text that says what is shown and which class it is.
 - No information appears only on hover. Every interactive element has a visible focus state.
 - The reduced-motion behaviour in section 6 is complete, not partial.
+- *(Added 12 December 2026.)* No sound is specified for the homepage. Whether any sound plays here is open (specification Q-C). If it ever does, the visible, keyboard-operable sound toggle comes with it.
 
 **Licensing and credits.**
 
@@ -399,13 +434,14 @@ The M4 functional homepage skeleton with its static placeholder hero is built (m
 
 - HB-Q2. Which specific topics fill the three Featured Worlds plates at launch (an exoplanet, Mars, and a black hole or galaxy)? Decide when the M4 topics are chosen.
 - HB-Q3. Is the Experiences list (section 5.5) final, or does the SRS define it differently?
+- HB-Q5. *(Added 12 December 2026.)* Featured Worlds has three plates, "one per visual class" (sections 4 and 5.3), written when there were three classes, but there are now four visual classes. Which classes the three plates show, or whether the "one per class" rule is dropped, is open. Decide with HB-Q2.
 - HB-Q4. Which exoplanet does the hero planet depict? It must match a published topic so its callout values are real. TRAPPIST-1e is a candidate because it is the first vertical slice, but it is not required. Decide at the hero blockout.
 
 **Blueprint impacts to approve.**
 
 - Topics need a featured flag and order (M4).
 - A small catalogue summary endpoint for the premise counts (M4).
-- The image tag reads the existing reviewer-recorded image kind on each media asset; no new field.
+- The image tag reads the reviewer-recorded visual class on each media asset. *(Amended 12 December 2026.)* The column is renamed from `image_class` to `visual_class` in M6 and gains a fourth value (`ILLUSTRATIVE_VISUALIZATION`). A 3D scene's tag reads the new `scene_class` on the experience, and every portal experience has exactly one `POSTER`. These schema changes are approved in principle (Blueprint v0.4 §9.3), with the final migration plan reviewed before implementation.
 - Build order: hero skeleton with static layers in M4, full choreography and the pull-back in M7 (Polish), and the Experiences section after M6.
 - Hero artwork production (blockout, lighting, export) runs in parallel with M3 and M4 and is not on the critical path: M4 ships with the placeholder hero until the approved artwork replaces it. The optional loop is scheduled in M7 (Polish) at the earliest.
 - Each hero export needs an anchor file (planet limb and leader-line points as percentages) stored with the media record, so annotation placement is data, not hand-tuned CSS.
