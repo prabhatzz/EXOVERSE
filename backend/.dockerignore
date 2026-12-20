@@ -1,0 +1,22 @@
+# Paths Docker leaves out of the build context (what the CLI sends to the builder).
+# The Dockerfile needs only .mvn/, mvnw, pom.xml and src/main/, so none of those are listed.
+# A pattern without "**/" matches at the top of backend/ only; "**/" matches at any depth.
+
+# Local build output: the image compiles its own jar.
+target/
+
+# Tests are compiled and run in CI, not in the image.
+src/test/
+
+# Seed bundles belong to the separate seed CLI; the API never loads them.
+seed/
+
+# IDE and editor files
+**/.idea/
+**/.vscode/
+**/*.iml
+
+# Logs, and local environment files that may hold secrets
+**/*.log
+**/.env
+**/.env.*
