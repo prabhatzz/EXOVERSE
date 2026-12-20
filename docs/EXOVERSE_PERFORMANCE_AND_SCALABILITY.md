@@ -98,11 +98,27 @@ Python remains a specialized future ML/AI layer. It does not replace Spring Boot
 
 - Load the viewer code only on routes or sections that need it.
 - Show a lightweight poster/preview and meaningful loading state before fetching a model.
-- Fetch models only when the viewer is opened or approaches the viewport; do not download 3D assets as a side effect of opening a normal topic page.
+- Fetch models, textures and other scene assets only after the visitor explicitly enters the experience. Approaching the viewport never triggers an asset download, and 3D assets are never downloaded as a side effect of opening a normal topic page. *(Amended 14 December 2026, decision VIS-C2. This replaces "when the viewer is opened or approaches the viewport".)*
 - Use compressed, appropriately sized assets and level-of-detail variants where justified by measured device performance.
 - Avoid blocking the main thread with expensive parsing or computation. Use workers for suitable CPU-heavy tasks when supported by the library and browser APIs.
 - Pause or reduce rendering when the viewer is off-screen or the tab is hidden. Respect device capability and provide a static/2D fallback.
 - Establish a supported device/browser test matrix in the 3D milestone. Do not promise a universal frame rate before testing representative low-, mid-, and high-tier devices.
+
+**Additions, 12 December 2026 (`Exoverse — Visual and Interaction Specification.md`, section 12):**
+- **Loading on Enter:** with the portal model, 3D code and assets load when the visitor enters the observatory. Prefetching the viewer *code* (never models, textures, audio, a canvas or a WebGL context) as the portal approaches the viewport is allowed only where measurement shows a clear benefit, and never under Save-Data.
+- **Rendering on demand:** when nothing changes, render no frames, rather than running a continuous loop while idle.
+- **Before entry:** no WebGL context, no 3D assets, no audio files and no audio context. Audio loads only after explicit consent (M7).
+- **Loading progress:** reported from real bytes received against a build-time asset list, never from an invented percentage.
+- **WebGPU:** never assume it. WebGL2 with a static fallback is the baseline.
+- **Provisional measurements, on real devices and GPUs:** initial page weight, bytes before observatory entry, first-scene download size, scene loading time, frame time, idle frames, memory after repeated entry and exit, mobile behaviour and context-loss recovery. Headless or software-rendered measurements are not benchmarks.
+
+**Additions, 14 December 2026 (`Exoverse — Visual and Interaction Specification.md`, section 2.4):**
+- **No 3D asset before Enter (VIS-C2):** no model, texture or other large scene asset is loaded before the visitor explicitly enters the experience. Only the viewer code may be prefetched, as described above. Lazy loading and honest byte-based progress are unchanged.
+- **Input listeners (VIS-C1):** the only document-level input listener is Escape, while the observatory is open. Page-visibility events are lifecycle events, not input listeners. They pause rendering and stop or suspend sound when the page becomes hidden, and resuming follows the approved audio and visibility rules.
+
+**Additions, 14 December 2026, second update (`Exoverse — Visual and Interaction Specification.md`, section 2.5):**
+- **Companion assets (VIS-C5):** outside the observatory the astronaut companion is pre-rendered images, served responsively like other images (AVIF with a WebP fallback, several widths) and lazy-loaded below the fold. Inside the observatory any companion asset (image, skeletal or 3D) loads only after Enter, is counted in honest progress, and stays within the scene's quality tiers. No companion asset is in Git. A continuously animated 3D companion is not required, and none runs outside the observatory.
+- **Spatial transitions (VIS-C6):** transitions beyond the homepage move at most two layers (VIS-D12), preferably by animating only transform and opacity *(proposed technique, to be confirmed by measurement)*. They run no canvas and load no 3D asset outside the observatory, stop under reduced motion and Pause motion, and add no dependency. Budgets stay provisional until measured.
 
 ### 4.3 Frontend performance budgets
 
@@ -245,8 +261,8 @@ The initial 20-user requirement is accepted only after a representative test sho
 | M3 | Efficient read API, bounded DTOs, indexed lookup paths, no N+1 queries, migration and repository tests |
 | M4 | Search indexes, pagination, relationship query plans, and realistic dataset tests |
 | M5 | Staged/asynchronous ingestion, provider timeouts, bounded batches, idempotency, and protection of public read capacity |
-| M6 | Lazy-loaded 3D viewer, optimized/compressed assets, preview/fallback states, device testing |
-| M7 | Frontend bundle and rendering optimization, accessibility, responsive media, Core Web Vitals measurement |
+| M6 | Lazy-loaded 3D viewer, optimized/compressed assets, preview/fallback states, device testing; portal loading on Enter, rendering on demand, honest byte-based progress, the measurements in section 4.2 |
+| M7 | Frontend bundle and rendering optimization, accessibility, responsive media, Core Web Vitals measurement; two-layer homepage parallax; audio loaded only after consent |
 | M8 | Production CDN/object storage, load-balanced deployment as justified, monitoring, backups, operational alerts, and 20/50/100-user load tests |
 | Later | Shared caching, read scaling, database replicas, or service extraction only when observability demonstrates a need |
 
