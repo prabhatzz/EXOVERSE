@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./same-origin";
 
 // M3 exit gate (one end-to-end test) and M4 slice 1: Home → Search → Topic page. Both journeys run against
 // the real backend and MySQL, with the synthetic fixture from seed.setup.ts.

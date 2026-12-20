@@ -162,6 +162,10 @@ Ports and MySQL credentials come from the environment or an uncommitted `.env` f
 `infrastructure/docker/` (see `.env.example` there). A new database volume starts empty, because no approved
 seed bundle exists yet.
 
+`infrastructure/docker/OFFLINE_DEMO.md` describes the network-disconnected demonstration harness
+(`node infrastructure/docker/offline-demo.mjs`), which runs these images with MySQL and the API cut off from
+the internet, and the physical disconnection that the M3 demonstration needs.
+
 ## 💻 Frontend (local)
 
 Requires Node.js 22.13.0 or newer. From `frontend/`:

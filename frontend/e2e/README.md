@@ -18,11 +18,15 @@ first start; Flyway migrates it. A setup step then replaces its rows with a smal
 
 Overrides: `EXOVERSE_MYSQL_CONTAINER`, `MYSQL_ROOT_PASSWORD` and `MYSQL_PORT` (defaults from the Compose file).
 
+Every journey imports `test` from `same-origin.ts`, which blocks and fails any request the page makes to
+another origin: the application must work without external APIs, CDNs or remote assets.
+
 ## Against a running application
 
 With `E2E_BASE_URL` set, Playwright starts no server and tests the application at that URL, for example the
 Nginx image. That application's API must use the `exoverse_e2e` database (the setup step replaces its rows),
-and `EXOVERSE_MYSQL_CONTAINER` must name its MySQL container. CI's Docker job runs the journeys this way.
+and `EXOVERSE_MYSQL_CONTAINER` must name its MySQL container. CI's Docker job and the offline demonstration
+(`infrastructure/docker/OFFLINE_DEMO.md`) run the journeys this way.
 
 ## In CI
 
