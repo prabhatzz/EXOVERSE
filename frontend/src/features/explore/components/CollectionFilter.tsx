@@ -5,8 +5,15 @@ import { publishedTopicsLabel } from "../../categories/format";
 import { useCategories } from "../../categories/hooks";
 import { exploreHref } from "../url";
 
-/** A filter choice: a plain link to the filtered URL, marked `aria-current` when it is the one shown. */
-export function FilterLink({ to, current, children }: { to: string; current: boolean; children: ReactNode }) {
+/**
+ * A filter choice: a plain link to the filtered URL, marked `aria-current` when it is the one shown.
+ * Disabled (while a search is shown), it stays in place as a link without a target, announced as unavailable.
+ */
+export function FilterLink({ to, current, disabled = false, children }: { to: string; current: boolean; disabled?: boolean; children: ReactNode }) {
+  if (disabled) {
+    return <a role="link" aria-disabled="true"
+      className="inline-flex min-h-11 cursor-not-allowed items-center rounded border border-dim/20 px-3 text-dim">{children}</a>;
+  }
   return <Link to={to} aria-current={current ? "true" : undefined}
     className={`inline-flex min-h-11 items-center rounded border px-3 ${current ? "border-ice text-starlight" : "border-dim/40 text-mist hover:text-starlight"}`}>
     {children}
@@ -19,16 +26,17 @@ export function FilterLink({ to, current, children }: { to: string; current: boo
  * The chosen evidence label is kept, and the page goes back to the first.
  * Each collection shows the server's published-topic count, but only with no evidence label chosen:
  * the counts are collection totals and would mislead next to a filtered list. "All" has no count.
+ * `disabled` while a search is shown: search has no collection filter.
  */
-export function CollectionFilter({ active, evidence }: { active: string | null | undefined; evidence: EvidenceLabel | null }) {
+export function CollectionFilter({ active, evidence, disabled = false }: { active: string | null | undefined; evidence: EvidenceLabel | null; disabled?: boolean }) {
   const categories = useCategories();
   const withTopics = categories.data?.items.filter(category => category.publishedTopicCount > 0) ?? [];
   const showCounts = evidence === null;
   return <nav aria-label="Collections" className="mt-6">
     <ul className="flex flex-wrap gap-2">
-      <li><FilterLink to={exploreHref({ category: null, evidence, page: 1 })} current={active === null}>All</FilterLink></li>
+      <li><FilterLink to={exploreHref({ category: null, evidence, page: 1 })} current={active === null} disabled={disabled}>All</FilterLink></li>
       {withTopics.map(category => <li key={category.slug}>
-        <FilterLink to={exploreHref({ category: category.slug, evidence, page: 1 })} current={active === category.slug}>
+        <FilterLink to={exploreHref({ category: category.slug, evidence, page: 1 })} current={active === category.slug} disabled={disabled}>
           {category.name}
           {showCounts && <>
             <span className="sr-only">, {publishedTopicsLabel(category.publishedTopicCount)}</span>

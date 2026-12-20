@@ -132,3 +132,53 @@ test("a visitor filters Explore by evidence label and collection, pages through 
   await expect(page).toHaveURL(/\/explore\?category=e2e-evidence-collection$/);
   await expect(pagination).toContainText("Page 1 of 2"); // 24 published topics
 });
+
+// M4: search on the Explore page, from a filtered list: the terms go in the URL, the filters are off while
+// they are shown, the results page through, and Back and Forward move between the list and the search.
+// Proves the journey on synthetic fixtures; it says nothing about real content or search quality.
+test("a visitor searches from a filtered Explore page, pages through, goes Back and Forward and clears the search", async ({ page }) => {
+  await page.goto("/explore?category=e2e-evidence-collection&evidence=HYPOTHESIS");
+  const collections = page.getByRole("navigation", { name: "Collections" });
+  const evidence = page.getByRole("navigation", { name: "Evidence" });
+  const topics = page.getByRole("list", { name: "Topics" }).getByRole("listitem");
+  const pagination = page.getByRole("navigation", { name: "Pagination" });
+  const box = page.getByRole("searchbox", { name: "Search all topics" });
+  await expect(topics).toHaveCount(20);
+
+  // The fixture's 25 published "Evidence Fixture" topics, plus the two connection fixtures, whose
+  // descriptions also say "fixture". Drafts are never found.
+  await box.fill("evidence fixture");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/explore\?q=evidence\+fixture$/);
+  await expect(page.getByText("Search: “evidence fixture”")).toBeVisible();
+  await expect(topics).toHaveCount(20);
+  await expect(pagination).toContainText("Page 1 of 2");
+  for (const link of await collections.getByRole("link").all()) await expect(link).toHaveAttribute("aria-disabled", "true");
+  for (const link of await evidence.getByRole("link").all()) await expect(link).toHaveAttribute("aria-disabled", "true");
+  await pagination.getByRole("link", { name: "Next page" }).click();
+  await expect(page).toHaveURL(/\/explore\?q=evidence\+fixture&page=2$/);
+  await expect(topics).toHaveCount(7);
+  await expect(topics.filter({ hasText: "Draft" })).toHaveCount(0);
+
+  // Back to the first page of results, then to the filtered list; Forward to the search again.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/explore\?q=evidence\+fixture$/);
+  await expect(topics).toHaveCount(20);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/explore\?category=e2e-evidence-collection&evidence=HYPOTHESIS$/);
+  await expect(box).toHaveValue("");
+  await expect(evidence.getByRole("link", { name: "Hypothesis" })).toHaveAttribute("aria-current", "true");
+  await expect(topics.filter({ hasNotText: "Evidence: Hypothesis" })).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/explore\?q=evidence\+fixture$/);
+  await expect(box).toHaveValue("evidence fixture");
+
+  await box.fill("qqqzz");
+  await box.press("Enter");
+  await expect(page.getByText("No published topics match “qqqzz”.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Clear search" }).click();
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(collections.getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(box).toHaveValue("");
+});

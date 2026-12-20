@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../lib/apiClient";
 import type { EvidenceLabel } from "../../lib/scientificLabels";
-import { listTopics } from "./api";
+import { listTopics, searchTopicPage } from "./api";
 
 /** One page of the topic list. `page` counts from 1, as in the URL. */
 export function useTopicList(category: string | null, evidence: EvidenceLabel | null, page: number, enabled: boolean) {
@@ -21,4 +21,16 @@ export function useTopicList(category: string | null, evidence: EvidenceLabel | 
     query.error.problem?.type === "urn:exoverse:error:validation-failed" &&
     (query.error.problem.errors ?? []).some(error => error.field === "category");
   return { query, categoryNotFound };
+}
+
+/** One page of search results for `q`, from the API's search. `page` counts from 1, as in the URL. */
+export function useTopicSearchPage(q: string | null, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["explore-search", q, page],
+    queryFn: ({ signal }) => searchTopicPage(q ?? "", page - 1, signal),
+    enabled: enabled && q !== null,
+    staleTime: 60_000,
+    // As for the list: the current page stays while the next page of the same search loads, never another search's.
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === q ? previous : undefined,
+  });
 }
