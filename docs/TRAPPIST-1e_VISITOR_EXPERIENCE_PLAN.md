@@ -40,7 +40,7 @@ All example sentences are illustrative wording. No number in this document is an
 ### 1.1 What was verified on `develop`
 
 - **EXISTING:** Spring Boot 4.2.0 / Java 21 application; `GlobalExceptionHandler` (ProblemDetail, `TOPIC_NOT_FOUND`); CORS configuration; Actuator `health` and `info`; Flyway `V1__core_schema.sql` (15 tables); the topic read stack (`TopicController`, `TopicService`, three repositories, `TopicMapper`, nine DTOs, six entities, `MeasurementHash`, `SourceIdentity`); the NASA TAP fixture, metadata, validator and fetcher (test sources only).
-- **EXISTING:** `.github/workflows/backend-ci.yml` (build and test on pull requests and pushes to `develop`) and `branch-policy.yml`. Docker Compose runs MySQL 8.4 only.
+- **EXISTING:** `.github/workflows/backend-ci.yml` (build and test on pull requests and pushes to `develop`) and `branch-policy.yml`. Docker Compose runs MySQL 8.4 only. *(Note, 20 December 2026: outdated. Since PR #46, Compose in `infrastructure/docker/` runs two stacks: MySQL, the API and the Vite development server; or, with `docker-compose.prod.yml`, MySQL, the API and Nginx. See Blueprint v0.4 §6.3.)*
 - **Test run:** `./mvnw -B clean verify` on this branch: see section 1.5.
 - **Not present (VERIFIED):** any V2 migration; any seed data; any `frontend/` code (the folder holds `.gitkeep`); any `package.json`; any Dockerfile or `.dockerignore`; any frontend CI; any controller other than `TopicController`.
 
@@ -49,9 +49,9 @@ All example sentences are illustrative wording. No number in this document is an
 | # | Finding | Why it matters |
 | --- | --- | --- |
 | C1 | SRS v2 M1 is "Monorepo, React, Spring Boot, MySQL, Compose, Flyway". The repository has the backend, Compose and Flyway, but **no React app**. M1 is complete for the backend only | The brief calls M1 "backend and repository foundation", which matches. The React part of SRS M1 is not done and is not recorded anywhere as deferred *(Note, 15 December 2026: outdated. The React frontend now exists, with the search, topic and experience features of F3.4 to F3.6. C2 and C4 still hold. C3 has not been re-verified.)* |
-| C2 | v0.3 states container images "exist from M2". The repository has **no Dockerfile**, and CI builds and tests only | Affects M8 planning. No container build is verified |
+| C2 | v0.3 states container images "exist from M2". The repository has **no Dockerfile**, and CI builds and tests only | Affects M8 planning. No container build is verified *(Note, 20 December 2026: outdated. `backend/Dockerfile` and `frontend/Dockerfile` (PRs #42, #43) and `frontend/Dockerfile.dev` (PR #46) exist. Backend CI and Frontend CI build all three images without pushing them. Publishing to GHCR remains M8 work.)* |
 | C3 | v0.3 F3.1 acceptance: "200 with the documented JSON for trappist-1e". With no V2 seed, every `GET /api/v1/topics/{slug}` on a migrated database returns **404** | F3.1 is only partly complete (see table) |
-| C4 | v0.3 M3 exit gate: "demoed end to end from a clean `docker compose up` with the network disconnected". Compose has no backend or frontend service | Gate cannot be met yet |
+| C4 | v0.3 M3 exit gate: "demoed end to end from a clean `docker compose up` with the network disconnected". Compose has no backend or frontend service | Gate cannot be met yet *(Note, 20 December 2026: the Compose part is outdated. Since PR #46, Compose runs the API and the frontend, and `infrastructure/docker/offline-demo.mjs` rehearses the disconnected demonstration. The gate still cannot be met: the approved TRAPPIST-1e seed bundle does not exist (see C3), and no demonstration has run on a disconnected machine. Which Compose configuration the gate refers to is an open owner decision. See `EXOVERSE_STATUS_AND_DECISIONS.md` §2 and §3.)* |
 | C5 | `media_asset` allows `image_class` **only on IMAGE rows** (`ck_media_image_class`). A VIDEO row must have `image_class` NULL | Higgsfield video backgrounds could not carry the "artist's impression" class. See U10 |
 | C6 | FR-03 requires "what is known" and "what remains unknown". `TopicDetailDto` has only `hook` and `overview` for these | See section 3 |
 

@@ -53,11 +53,11 @@ Decision D27 records them, section 8.6 checks their consistency, and section 9.1
 | 7 REST API | Amended: new endpoints | Section 6 |
 | 8 Frontend | Amended: Labs and assistant UI; 3D experience architecture further amended by A1 (portal, full-bleed observatory, camera drift, sound); GSAP scope extended from "hero intro and page transitions" to include the pull-back | Sections 6, 9 and 9.6 |
 | 9 GitHub | Amended: exoverse-ml, milestones M9 to M18 | Section 6 |
-| 10 CI/CD, Docker, AWS | Amended | Section 6 |
+| 10 CI/CD, Docker, AWS | Amended. Sections 6.3 and 6.4 also record, on 20 December 2026, how AD-3 (D29) was implemented and where the implementation differs from v0.3 section 10 | Section 6 |
 | 11 Milestones | M0 to M8 boundaries unchanged; M6 and M7 scope and estimates amended by A1; Release 2 replaced. Its "Future enhancements" list no longer covers the wormhole illustrative prototype, which is Release 2 scope (D28, 19 December 2026) and milestone M18 (20 December 2026) | Sections 7 and 9 |
 | 12 Learning roadmap | Extended | Section 7 |
 | 13 Master roadmap | Phases 1 to 11 unchanged; phases for M9 to M18 added | Section 7 |
-| 14 Decisions | Extended: C8 to C20, D17 to D28, Q12 to Q20 | Section 8 |
+| 14 Decisions | Extended: C8 to C20, D17 to D29, Q12 to Q20 | Section 8 |
 | 15 Multi-source architecture | Unchanged; exoverse-ml is an internal provider | Section 4 |
 | 16 Provider matrix | Amended: NASA ADS added, to verify | Section 8 |
 | 17 Adapter design, 18 DB changes | Unchanged (18 superseded where section 3 differs) | n/a |
@@ -353,9 +353,46 @@ Lab endpoints return only PUBLISHED rows. Ask responses include answer text, cit
 - The exoverse-ml repository runs in its own Python environment on the laptop, Colab or Kaggle; it is not part of the product containers.
 - Production adds one container for Python on the same EC2 host as Spring Boot, with the port closed to the internet. A second host is considered only if memory demands it.
 
+**Implementation note (20 December 2026, AD-3, D29).** The Compose files merged into `develop` through PR #46 are in `infrastructure/docker/`. Their usage is in the root `README.md`. The two stack commands below run in that folder; the harness runs from the repository root. There are two stacks, plus the offline harness that runs the production stack:
+
+| Configuration | Command | Files merged | Services | The page is served by | Ports published to the host |
+| --- | --- | --- | --- | --- | --- |
+| Development stack | `docker compose up` | `docker-compose.yml`, then `docker-compose.override.yml`. Compose merges the override automatically | MySQL 8.4 (named volume); the API image with the `local` profile; the Vite development server (`frontend/Dockerfile.dev`) | Vite, with `frontend/src` mounted for hot module replacement and `/api` proxied to the `api` service | MySQL on `127.0.0.1:${MYSQL_PORT:-3306}`; the API on `${API_PORT:-8080}` and Vite on `${FRONTEND_PORT:-5173}`, both on all host interfaces |
+| Production stack, run locally | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build` | `docker-compose.yml`, then `docker-compose.prod.yml`. Naming the files leaves the development override out | MySQL 8.4; the API image; the Nginx `web` image (`frontend/Dockerfile`) | Nginx, which serves the built frontend and forwards `/api` and `/actuator/health` to the API | MySQL on `127.0.0.1:${MYSQL_PORT:-3306}`; `web` on `${WEB_PORT:-8081}` |
+| Offline demonstration harness | `node infrastructure/docker/offline-demo.mjs`. `--build` first builds the images while online (`OFFLINE_DEMO.md`) | `docker-compose.yml`, `docker-compose.prod.yml`, then `docker-compose.offline.yml`: the production stack with an offline overlay | The production stack's three services, as the project `exoverse-offline`, from a fresh volume. Nothing is pulled, and nothing is built unless `--build` is given. MySQL and the API are on an internal network with no route out | Nginx, as in the production stack | `web` only, on `127.0.0.1:${OFFLINE_WEB_PORT:-8082}`. MySQL is not published |
+
+In both stacks MySQL and the API have health checks, and in the production stack `web` has one too. `up --wait` therefore returns only when the stack can be used.
+
+The harness rehearses and checks the M3 demonstration. It reports each check as PASS, FAIL, NOT MET or SKIPPED. It does not replace the M3 exit gate (v0.3 section 11) and does not declare it met. On 20 December 2026 it was rehearsed on a connected machine, without a seed bundle, so the demonstration has not passed (status log, section 2). Which configuration the gate's "clean docker compose up" refers to is **open**: the harness's use of the production stack is an interpretation, not an owner decision (section 8.6; status log, section 3).
+
+The implementation differs from v0.3 section 10, "Docker (taught in M1)", in these ways. They are recorded here, and v0.3 is unchanged:
+
+1. v0.3 has `docker-compose.yml` run `mysql`, `api` and `web`. Here the base file runs `mysql` and `api`. Plain `docker compose up` adds the Vite development server, and the Nginx `web` service is in `docker-compose.prod.yml`.
+2. v0.3 says only `web` publishes a port. Here MySQL is published on `127.0.0.1` only (`${MYSQL_PORT:-3306}`). The development stack also publishes the API (`${API_PORT:-8080}`) and Vite (`${FRONTEND_PORT:-5173}`), on all host interfaces.
+3. v0.3 adds health checks with the other production Compose settings. The health checks are already in place. Restart policies for the API and `web`, resource limits, env-file secrets and GHCR publishing remain M8 work.
+
+The owner merged this implementation (PR #46) and asked for it to be recorded (20 December 2026). Whether these differences are accepted as the design is not recorded as a separate owner decision.
+
 ### 6.4 CI/CD
 
 - Backend and frontend pipelines are as in v0.3.
+- **Implementation note (20 December 2026, AD-3, D29).** In `develop`:
+  - Backend CI builds the API image (`exoverse-api:ci`), and Frontend CI builds the Nginx image (`exoverse-web:ci`) and the development image (`exoverse-frontend-dev:ci`). Nothing is pushed.
+  - E2E CI (`.github/workflows/e2e.yml`) runs on pull requests into `develop` and on pushes to `develop`. Both of its jobs run on each of those events and run the same Playwright journeys (`frontend/e2e/`), in two different environments:
+    - **`e2e-journeys`, "Run End-to-end Journeys" (PR #44).** No application container is used:
+      - Compose starts only the MySQL service (`docker-compose.yml`).
+      - Playwright starts the backend from source on the runner (`mvnw spring-boot:run`, port 18080, database `exoverse_e2e`) and the Vite development server (port 5174), which proxies `/api` to that backend (`frontend/playwright.config.ts`).
+      - On failure, the job uploads the Playwright report.
+    - **`full-stack-journeys`, "Run Journeys on the Docker Stack" (PR #46).** No server runs outside the containers:
+      - The job builds the production images and starts the production stack (`docker-compose.yml` and `docker-compose.prod.yml`, project `exoverse-ci`), waiting until the stack is healthy (`up --wait`).
+      - It runs the journeys against Nginx on port 8081 (`E2E_BASE_URL`), so Playwright starts no server of its own.
+      - On failure, it uploads the Playwright report and the stack's logs.
+      - It always ends with `down --volumes --remove-orphans`, which removes only that project's containers, network and volume.
+  - In both jobs, every journey also fails if the page requests another origin (`frontend/e2e/same-origin.ts`, PR #46).
+
+  The implementation differs from v0.3 section 10 in these ways:
+  1. v0.3 runs the end-to-end tests on pull requests into `main`. Here they run on `develop`.
+  2. v0.3 lists the pull-request workflows "as required checks". Neither `develop` nor `main` requires a status check: their rulesets require a pull request but no status check, checked 20 December 2026. Whether to require them is a repository setting for the owner to decide (status log, section 3).
 - rag-service gets its own pipeline: lint, type check, unit tests, an evaluation-set smoke test on a tiny fixture index, container build and dependency scan. The full evaluation runs manually before a release.
 - exoverse-ml runs lint, unit and schema tests and the large-file check. Training never runs in CI.
 - A release that changes the prompt, model or index version must include an evaluation report.
@@ -473,6 +510,7 @@ Confirmed by you in the Scope Alignment review (C8 to C20 match SRS v2). Bluepri
 | D26 | ML scope is exactly three Labs plus the assistant | 2, 7.4 |
 | D27 | (Decided 12, 14 and 15 December 2026. The classification data model was recorded here on 16 December 2026 and Q-H and Q-M on 19 December 2026; the full record, written on the decision dates, was committed on 20 December 2026. Matches SRS C21.) The visual and interaction direction and its data model: VIS-D11 to VIS-D20, K1 to K7 and O1 to O9 (O7 to O9 from the final review pass), recorded in `Exoverse — Visual and Interaction Specification.md` section 2 (the specification's owner review is pending). The VIS- prefix is separate from this table's IDs.<br>**Classification data model (O1, O3, O7, O8):**<br>**Vocabulary:** four visual classes, `OBSERVATION`, `SCIENTIFIC_VISUALIZATION`, `ILLUSTRATIVE_VISUALIZATION` and `ARTIST_IMPRESSION`.<br>**Experience:** `experience.scene_class` and `scene_caption`, required once published.<br>**Poster:** exactly one `POSTER` link per portal experience, with the scene's class.<br>**Rename:** `media_asset.image_class` is renamed `visual_class` by a new M6 Flyway migration. V1 is never edited. The V1-asserting tests change in the same commit.<br>**Before any migration:** the final schema and migration plan are reviewed and every target database is audited.<br>**Supersedes:** v0.3's `image_kind` field and its "simulation" / "hypothetical simulation" image type (v0.3 sections 2 gap G3, 6 and 19). "Hypothetical" is a qualifier, not a class.<br>**Unchanged:** no milestone boundary.<br>**Also recorded (14 December 2026):** Q-H (decided 12 December 2026): dashed outlines are reserved for computed or model-predicted results, and an artist's impression is shown by ○ and its written label, never with a dashed outline. Q-M (decided 14 December 2026): Q-H covers visual-class marks and their classification treatment only; the AI-generated chip keeps its dashed outline and the Speculative label its dashed-circle icon; visual class, model-prediction status and evidence label stay separate. The review decisions VIS-C1 to VIS-C4 of 14 December 2026 (specification §2.4).<br>**Second update (14 December 2026):** the owner's decisions VIS-C5 to VIS-C8 (specification §2.5): the astronaut as a recurring companion, restrained inside the observatory (Q-O); selected spatial transitions beyond the homepage (Q-R); the branching timeline as a later What If experience (Q-P); separate topic and experience records (Q-Q). Nothing is scheduled; the concrete branching records need an SRS and Blueprint amendment before any schema or API work.<br>**Also recorded (15 December 2026):** VIS-C9 (Q-T: a companion outside the visualization leaves its class unchanged), VIS-C10 (the cinematic black-hole direction; class after the documented basis, O4) and VIS-C11 (M4 functional homepage skeleton with a placeholder hero; M7 cinematic homepage).<br>The companion rules (VIS-C5, VIS-C9) are visual only and add no schema. Visual Guide v2.0 sections 1.1, 14.3, 14.5, 14.6, 14.8 and 16 | 9, 9.3; Visual Guide v2.0 1.1, 14.3 |
 | D28 | (19 December 2026, owner decision B-J4, option A; matches SRS C22) The wormhole illustrative prototype allowed by SRS FR-07 is Release 2 scope, not Release 1. This follows v0.3 section 3, which already lists it under Release 2; v0.3 section 11's "Future enhancements" entry no longer covers it. No M9 to M17 milestone covers a 3D experience, so on 20 December 2026 the owner approved a new Release 2 milestone for it, M18 Wormhole illustrative prototype (Q18 answered). Its experience type is not approved. It illustrates a theoretical object: no wormhole has been observed. Release 1 scope is unchanged | 1, 7.1 |
+| D29 | (20 December 2026, owner decision AD-3, infrastructure scope) The M1 to M3 infrastructure closure moves forward from M8: the Docker images, the full-stack Compose stack and the Playwright end-to-end tests in CI. It was implemented in PRs #42, #43, #44 and #46, all merged into `develop` on 20 December 2026. Sections 6.3 and 6.4 record that implementation and where it differs from v0.3 section 10. AD-3 approves this scope only: it changes no milestone boundary or exit check, and it does not complete M3. M3 still needs the approved TRAPPIST-1e seed bundle and the network-disconnected demonstration | 6.3, 6.4 |
 
 ### 8.4 Open questions
 
@@ -519,6 +557,8 @@ Checked against SRS v2 and the Visual Guide v2 plan:
 | Release 1 schedules one astronaut asset (the M7 hero) and homepage-only scroll choreography, while VIS-C5 and VIS-C6 permit more | **Open** (14 December 2026; specification Q-U). Nothing is added to M6 or M7 until milestone planning decides |
 | Owner decisions VIS-C9 to VIS-C11 recorded in the specification §2.6 and §13, SRS C21, D27, the Visual Guide and the Homepage Breakdown | Matches (15 December 2026) |
 | Homepage scope: v0.3 section 11 puts the home hero in M7 and lists no homepage in M4, while the Homepage Breakdown builds a placeholder hero skeleton in M4 | Matches (15 December 2026, VIS-C11): M4 delivers the functional homepage skeleton, M7 the cinematic homepage |
+| AD-3 (D29) moves infrastructure work earlier. The M1, M2 and M3 exit checks in v0.3 section 11 and the M3 exit gate stay as written | Matches (20 December 2026). M1 and M3 are not recorded as complete. M3 is blocked until the approved TRAPPIST-1e seed bundle is loaded and the demonstration passes on a network-disconnected machine (status log, section 2) |
+| Compose and CI implementation against v0.3 section 10 | Differences recorded in sections 6.3 and 6.4 (20 December 2026). **Open:** which Compose configuration the M3 gate's "clean docker compose up" refers to. The development stack is plain `docker compose up`; the offline harness uses the production images (status log, section 3) |
 
 This document is delta-style: it restates what changed and gives a status for every v0.3 section in section 1. A consolidated full v0.4 copy can be produced after you have reviewed this one.
 
