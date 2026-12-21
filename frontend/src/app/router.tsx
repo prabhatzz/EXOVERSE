@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { ExplorePage } from "../pages/ExplorePage";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { RouteErrorPage } from "../pages/RouteErrorPage";
 import { TopicPage } from "../pages/TopicPage";
 import { AppShell } from "./layout/AppShell";
 
@@ -21,11 +22,18 @@ export function buildRoutes(withDemo: boolean): RouteObject[] {
     {
       element: <AppShell />,
       children: [
-        { index: true, element: <HomePage /> },
-        { path: "explore", element: <ExplorePage /> },
-        { path: "topic/:slug", element: <TopicPage /> },
-        ...(withDemo ? demoRoutes : []),
-        { path: "*", element: <NotFoundPage /> },
+        {
+          // Pathless layout route: a page that fails to render is replaced by the error page inside the
+          // shell, so the navigation and the skip link stay usable.
+          errorElement: <RouteErrorPage />,
+          children: [
+            { index: true, element: <HomePage /> },
+            { path: "explore", element: <ExplorePage /> },
+            { path: "topic/:slug", element: <TopicPage /> },
+            ...(withDemo ? demoRoutes : []),
+            { path: "*", element: <NotFoundPage /> },
+          ],
+        },
       ],
     },
   ];
