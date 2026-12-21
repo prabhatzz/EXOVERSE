@@ -15,8 +15,26 @@ const port = process.env.MYSQL_PORT ?? "3306";
 export const e2eJdbcUrl = `jdbc:mysql://localhost:${port}/${E2E_DATABASE}?createDatabaseIfNotExist=true`
   + "&useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
 
-/** Runs SQL in the e2e database through the container's own mysql client: no extra Node dependency. */
+/**
+ * The container's own mysql client on the e2e database: no extra Node dependency. `-e MYSQL_PWD` has no value,
+ * so Docker copies it from the environment below: the password is never in the arguments, which a failed
+ * command's error message repeats.
+ */
+function mysqlArgs(...options: string[]): string[] {
+  return ["exec", "-i", "-e", "MYSQL_PWD", container,
+    "mysql", "-uroot", "--default-character-set=utf8mb4", ...options, E2E_DATABASE];
+}
+
+const mysqlEnv = () => ({ ...process.env, MYSQL_PWD: rootPassword });
+
+/** Runs SQL in the e2e database. */
 export function runSql(sql: string): void {
-  execFileSync("docker", ["exec", "-i", "-e", `MYSQL_PWD=${rootPassword}`, container,
-    "mysql", "-uroot", "--default-character-set=utf8mb4", E2E_DATABASE], { input: sql, stdio: ["pipe", "inherit", "inherit"] });
+  execFileSync("docker", mysqlArgs(), { input: sql, env: mysqlEnv(), stdio: ["pipe", "inherit", "inherit"] });
+}
+
+/** Runs a query in the e2e database and returns its rows, each row's columns joined by a tab. */
+export function querySql(sql: string): string[] {
+  const output = execFileSync("docker", mysqlArgs("--batch", "--skip-column-names"),
+    { input: sql, env: mysqlEnv(), encoding: "utf8", stdio: ["pipe", "pipe", "inherit"] });
+  return output.split(/\r?\n/).filter(row => row !== "");
 }

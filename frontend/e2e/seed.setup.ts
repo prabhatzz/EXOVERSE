@@ -18,6 +18,13 @@ import { runSql } from "./db";
  * Experience journey: one published PLANET_VIEWER experience (the only approved type) on the synthetic
  * World. Its title and description say it is a fixture; the viewer itself shows a plain sphere and uses
  * no data from the row.
+ *
+ * Visibility journey (M4: no unpublished topic is reachable): a DRAFT and a RETIRED topic in the synthetic
+ * collection, each with an alias. Their names and aliases share the words "Quarantined" and "Veiled", which
+ * no published topic uses, so a search for them must find nothing. Their descriptions do say "fixture", so
+ * the Explore search journey's "evidence fixture" results would grow if either leaked. Both are linked to
+ * and from World and Fixture Node Alpha through the VERIFIED source, so only their publication status
+ * hides them from Related topics and from Alpha's connections.
  */
 setup("load the synthetic journey fixture", () => {
   runSql(`
@@ -64,12 +71,29 @@ setup("load the synthetic journey fixture", () => {
     INSERT INTO topic (slug, name, category_id, evidence_label, publication_status)
       SELECT 'e2e-synthetic-draft', 'Synthetic E2E Draft', id, 'OBSERVED', 'DRAFT'
       FROM category WHERE slug = 'e2e-synthetic-collection';
-    -- World → Alpha, Alpha → Beta, and Alpha → the draft, which must never be shown.
+    INSERT INTO topic (slug, name, category_id, short_description, evidence_label, publication_status)
+      SELECT fixture.slug, fixture.name, category.id, 'A non-published fixture topic for the visibility journey; not real content.',
+             fixture.evidence, fixture.status
+      FROM category, (SELECT 'e2e-synthetic-quarantined-draft' AS slug, 'Quarantined Draft Waypoint' AS name, 'OBSERVED' AS evidence, 'DRAFT' AS status
+                      UNION ALL SELECT 'e2e-synthetic-quarantined-retired', 'Quarantined Retired Waypoint', 'HYPOTHESIS', 'RETIRED') AS fixture
+      WHERE category.slug = 'e2e-synthetic-collection';
+    INSERT INTO topic_alias (topic_id, alias)
+      SELECT t.id, fixture.alias
+      FROM topic t JOIN (SELECT 'e2e-synthetic-quarantined-draft' AS slug, 'Veiled Draft Marker' AS alias
+                         UNION ALL SELECT 'e2e-synthetic-quarantined-retired', 'Veiled Retired Marker') AS fixture
+        ON fixture.slug = t.slug;
+    -- World → Alpha, Alpha → Beta, and Alpha → the draft, which must never be shown. The visibility journey's
+    -- edges, none of which may be shown either: World → its draft, its retired topic → World, Alpha → the
+    -- retired topic, and the draft → Alpha.
     INSERT INTO topic_relationship (source_topic_id, target_topic_id, relationship_type_id, explanation, source_id)
       SELECT a.id, b.id, rt.id, 'Synthetic relationship for the end-to-end test.', s.id
       FROM (SELECT 'e2e-synthetic-world' AS a_slug, 'e2e-fixture-node-alpha' AS b_slug
             UNION ALL SELECT 'e2e-fixture-node-alpha', 'e2e-fixture-node-beta'
-            UNION ALL SELECT 'e2e-fixture-node-alpha', 'e2e-synthetic-draft') AS edge
+            UNION ALL SELECT 'e2e-fixture-node-alpha', 'e2e-synthetic-draft'
+            UNION ALL SELECT 'e2e-synthetic-world', 'e2e-synthetic-quarantined-draft'
+            UNION ALL SELECT 'e2e-synthetic-quarantined-retired', 'e2e-synthetic-world'
+            UNION ALL SELECT 'e2e-fixture-node-alpha', 'e2e-synthetic-quarantined-retired'
+            UNION ALL SELECT 'e2e-synthetic-quarantined-draft', 'e2e-fixture-node-alpha') AS edge
       JOIN topic a ON a.slug = edge.a_slug
       JOIN topic b ON b.slug = edge.b_slug
       JOIN relationship_type rt ON rt.code = 'E2E_SYNTHETIC'

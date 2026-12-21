@@ -6,6 +6,18 @@ Tests against the real backend and MySQL. The journeys (`journey.spec.ts`):
 - Home → a collection card → that collection on the Explore page → Topic page (M4).
 - Topic → a related topic's own connections → the next topic (M4).
 - Explore filtered by evidence label and collection, through the second page and a reload (M4).
+- Search from a filtered Explore page: the terms go in the URL and switch the filters off, the results page
+  through, Back and Forward move between the list and the search, and Clear search returns to all topics (M4).
+
+No unpublished topic is reachable (`visibility.spec.ts`, M4). The fixture has a DRAFT and a RETIRED topic, each
+with an alias, linked to and from published topics through a VERIFIED source. The spec first checks that the
+fixture holds exactly these rows, so it cannot pass because they are missing:
+
+- Their addresses show Topic not found.
+- The top-nav search and the Explore search find neither, by whole words, exact name, exact alias or prefix.
+- The collection's count on the home page and in the Explore filter, and its Explore list (with and without an
+  evidence label), include published topics only.
+- Neither appears in a topic's Related topics, in either direction, or in a related topic's own connections.
 
 The topic page's 3D view (`experience.spec.ts`, F3.6):
 
