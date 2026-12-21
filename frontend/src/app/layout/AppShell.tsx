@@ -1,4 +1,4 @@
-import { Outlet } from "react-router";
+import { Outlet, ScrollRestoration } from "react-router";
 import { TopNav } from "./TopNav";
 
 export function AppShell() {
@@ -14,6 +14,8 @@ export function AppShell() {
       <main id="main" className="mx-auto max-w-6xl px-4 py-10">
         <Outlet />
       </main>
+      {/* A new page starts at the top (or at its #fragment); back and forward return to the saved position. */}
+      <ScrollRestoration />
     </div>
   );
 }

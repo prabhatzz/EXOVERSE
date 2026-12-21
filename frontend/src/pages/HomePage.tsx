@@ -10,8 +10,8 @@ export function HomePage() {
   const { hash } = useLocation();
   const exploreHeading = useRef<HTMLHeadingElement>(null);
 
-  // React Router does not move to a #fragment on client-side navigation. Focusing the heading
-  // scrolls it into view and tells keyboard and screen-reader users where they are.
+  // The app shell's <ScrollRestoration /> scrolls to the #fragment; focusing the heading also tells
+  // keyboard and screen-reader users where they are.
   useEffect(() => {
     if (hash === "#explore") exploreHeading.current?.focus();
   }, [hash]);
