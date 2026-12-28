@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Loads a validated {@link SeedBundle} into the database. This is deliberately <b>not</b> an
@@ -197,10 +199,17 @@ public final class SeedLoader {
         if (!violations.isEmpty()) {
             throw new SeedBundleException("Source-verification rules failed after the inserts: " + violations);
         }
+        checkNoMeasurements(bundle);
         Map<String, Integer> expectedPrimaries = new LinkedHashMap<>();
         for (Measurement m : bundle.measurements()) {
             expectedPrimaries.merge(m.topicSlug() + "|" + m.propertyKey(), m.primary() ? 1 : 0, Integer::sum);
         }
+        // Zero is a statement only for a noPrimary property. For any other property, a bundle of alternates
+        // says nothing about the primary, which an earlier bundle may already have loaded.
+        Set<String> noPrimary = bundle.properties().stream().filter(Property::noPrimary).map(Property::key)
+                .collect(Collectors.toSet());
+        expectedPrimaries.entrySet().removeIf(entry -> entry.getValue() == 0
+                && !noPrimary.contains(entry.getKey().split("\\|", 2)[1]));
         String sql = "SELECT COUNT(*) FROM topic_measurement m JOIN topic t ON t.id = m.topic_id "
                 + "JOIN property_definition p ON p.id = m.property_id WHERE t.slug = ? AND p.property_key = ? "
                 + "AND m.is_primary AND m.publication_status = 'PUBLISHED' AND m.superseded_by_id IS NULL";
@@ -216,6 +225,32 @@ public final class SeedLoader {
                         throw new SeedBundleException("Primary selection check failed for " + parts[0] + " / "
                                 + parts[1] + ": the bundle names " + entry.getValue() + " primary, the database has "
                                 + actual);
+                    }
+                }
+            }
+        }
+    }
+
+    /** The validator refuses such a row in the bundle; this finds one that an earlier bundle published. */
+    private void checkNoMeasurements(SeedBundle bundle) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM topic_measurement m JOIN topic t ON t.id = m.topic_id "
+                + "JOIN property_definition p ON p.id = m.property_id WHERE t.slug = ? AND p.property_key = ? "
+                + "AND m.publication_status = 'PUBLISHED'";
+        for (Property property : bundle.properties()) {
+            if (!property.noMeasurements()) {
+                continue;
+            }
+            for (Topic topic : bundle.topics()) {
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                    statement.setString(1, topic.slug());
+                    statement.setString(2, property.key());
+                    try (ResultSet rs = statement.executeQuery()) {
+                        rs.next();
+                        if (rs.getInt(1) > 0) {
+                            throw new SeedBundleException(topic.slug() + " / " + property.key()
+                                    + ": the property has no measurements by owner decision, but the database publishes "
+                                    + rs.getInt(1));
+                        }
                     }
                 }
             }

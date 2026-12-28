@@ -124,7 +124,8 @@ public final class SeedBundleReader {
                 f.bool("minInclusive", true),
                 f.decimal("max"),
                 f.bool("maxInclusive", true),
-                f.bool("noPrimary", true));
+                f.bool("noPrimary", true),
+                f.bool("noMeasurements", true));
         f.done();
         return property;
     }

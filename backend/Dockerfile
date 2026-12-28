@@ -17,6 +17,17 @@ COPY mvnw pom.xml ./
 # Windows checkouts give mvnw CRLF line endings, and Git stores it without the execute bit.
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 
+# The wrapper downloads Maven itself on the first build. That one download has no retry of its own, and without
+# MVNW_VERBOSE its error is hidden, so a brief network failure used to end the build with no explanation.
+# Same cache mount as the build below, which then finds Maven already there.
+RUN --mount=type=cache,target=/root/.m2 \
+    for attempt in 1 2 3 4; do \
+      if MVNW_VERBOSE=true ./mvnw --version; then exit 0; fi; \
+      echo "Maven could not be downloaded (attempt $attempt of 4)" >&2; \
+      if [ "$attempt" -lt 4 ]; then sleep $((attempt * 10)); fi; \
+    done; \
+    exit 1
+
 # Application code only: tests are not compiled here because CI runs them.
 COPY src/main/ src/main/
 

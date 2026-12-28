@@ -142,6 +142,19 @@ class SeedBundleValidatorTest {
         assertRejected(b -> b.property("synthetic_radius").put("noPrimary", true), "has no primary by owner decision");
     }
 
+    /** Stricter than noPrimary, which still allows alternates: the owner decided to publish no value at all. */
+    @Test
+    void aPropertyWithNoMeasurementsByOwnerDecisionRefusesEveryRow() {
+        assertRejected(b -> {
+            b.property("synthetic_radius").put("noMeasurements", true);
+            b.list("measurements").remove(0);
+        }, "property 'synthetic_radius' has no measurements by owner decision");
+        assertThat(problemsAfter(b -> {
+            b.property("synthetic_radius").put("noMeasurements", true);
+            b.list("measurements").removeIf(m -> "synthetic_radius".equals(m.get("propertyKey")));
+        })).isEmpty();
+    }
+
     // ---- per-property validity (replaces a blanket zero rule) ---------------------------------
 
     @Test
@@ -501,7 +514,7 @@ class SeedBundleValidatorTest {
                 "key", "synthetic_class", "label", "Synthetic class", "canonicalUnit", null, "valueType", "TEXT",
                 "displayOrder", 3, "description", null, "valueZeroPolicy", "ALLOWED",
                 "uncertaintyZeroPolicy", "ALLOWED", "min", null, "minInclusive", false, "max", null,
-                "maxInclusive", false, "noPrimary", false));
+                "maxInclusive", false, "noPrimary", false, "noMeasurements", false));
         assertRejected(b -> {
             addTextProperty.accept(b);
             b.addMeasurement(SeedTestBundles.paperMeasurement("synthetic_class", SeedTestBundles.ID_A, "3",

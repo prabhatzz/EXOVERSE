@@ -203,11 +203,13 @@ final class SeedTestBundles {
                 map("key", "synthetic_radius", "label", "Synthetic radius", "canonicalUnit", "Earth radii",
                         "valueType", "NUMBER", "displayOrder", 1, "description", null,
                         "valueZeroPolicy", "INVALID", "uncertaintyZeroPolicy", "INVALID",
-                        "min", "0", "minInclusive", false, "max", null, "maxInclusive", false, "noPrimary", false),
+                        "min", "0", "minInclusive", false, "max", null, "maxInclusive", false, "noPrimary", false,
+                        "noMeasurements", false),
                 map("key", "synthetic_count", "label", "Synthetic count", "canonicalUnit", "count",
                         "valueType", "NUMBER", "displayOrder", 2, "description", null,
                         "valueZeroPolicy", "ALLOWED", "uncertaintyZeroPolicy", "ALLOWED",
-                        "min", null, "minInclusive", false, "max", null, "maxInclusive", false, "noPrimary", false))));
+                        "min", null, "minInclusive", false, "max", null, "maxInclusive", false, "noPrimary", false,
+                        "noMeasurements", false))));
         b.bundle.put("sources", new ArrayList<>(List.of(
                 map("referenceLabel", "Synthetic A 2020", "title", "A synthetic paper A", "publisher", null,
                         "sourceType", "JOURNAL_ARTICLE", "doi", DOI_A, "arxivId", null, "url", null,

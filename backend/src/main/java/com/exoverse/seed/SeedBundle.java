@@ -49,7 +49,8 @@ public record SeedBundle(
 
     /**
      * A property definition plus the validity rules the owner approved for it. The range and the
-     * zero policies are loader-side checks and are not database columns.
+     * zero policies are loader-side checks and are not database columns, as are {@code noPrimary} (alternates
+     * may be published, a primary may not) and {@code noMeasurements} (no row at all may be published).
      */
     public record Property(
             String key,
@@ -64,7 +65,8 @@ public record SeedBundle(
             boolean minInclusive,
             BigDecimal max,
             boolean maxInclusive,
-            boolean noPrimary) {
+            boolean noPrimary,
+            boolean noMeasurements) {
     }
 
     public record Source(

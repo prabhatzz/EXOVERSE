@@ -268,6 +268,60 @@ class SeedLoaderTest {
         assertThat(count("topic_measurement")).isEqualTo(5);
     }
 
+    /** The primary is already in the database, so a later bundle need not repeat it to add an alternate. */
+    @Test
+    void aLaterBundleMayAddOnlyAnAlternateToAPropertyThatAlreadyHasItsPrimary() throws Exception {
+        apply(read(SeedTestBundles.valid()));
+
+        Bundle alternateOnly = SeedTestBundles.valid();
+        alternateOnly.list("measurements").clear();
+        alternateOnly.addMeasurement(SeedTestBundles.paperMeasurement("synthetic_count", SeedTestBundles.ID_B, "7",
+                "count", false));
+        SeedReport report = apply(alternateOnly.read(directory));
+
+        assertThat(report.inserted("topic_measurement")).isEqualTo(1);
+        assertThat(count("topic_measurement")).isEqualTo(5);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM topic_measurement m JOIN property_definition p "
+                + "ON p.id = m.property_id WHERE p.property_key = 'synthetic_count' AND m.is_primary", Integer.class))
+                .as("the existing primary is untouched").isEqualTo(1);
+    }
+
+    @Test
+    void aPropertyThatMustHaveNoPrimaryAbortsWhenTheDatabaseAlreadyHasOne() throws Exception {
+        apply(read(SeedTestBundles.valid()));
+        Map<String, Object> afterFirst = snapshot();
+
+        Bundle noPrimary = SeedTestBundles.valid();
+        noPrimary.property("synthetic_count").put("noPrimary", true);
+        noPrimary.list("measurements").clear();
+        noPrimary.addMeasurement(SeedTestBundles.paperMeasurement("synthetic_count", SeedTestBundles.ID_B, "7",
+                "count", false));
+        SeedBundle bundle = noPrimary.read(directory);
+
+        assertThatThrownBy(() -> apply(bundle))
+                .isInstanceOf(SeedBundleException.class)
+                .hasMessageContaining("Primary selection check failed")
+                .hasMessageContaining("nothing was committed");
+        assertThat(snapshot()).isEqualTo(afterFirst);
+    }
+
+    @Test
+    void aPropertyThatMustHaveNoMeasurementsAbortsWhenTheDatabaseAlreadyPublishesOne() throws Exception {
+        apply(read(SeedTestBundles.valid()));
+        Map<String, Object> afterFirst = snapshot();
+
+        Bundle none = SeedTestBundles.valid();
+        none.property("synthetic_count").put("noMeasurements", true);
+        none.list("measurements").clear();
+        SeedBundle bundle = none.read(directory);
+
+        assertThatThrownBy(() -> apply(bundle))
+                .isInstanceOf(SeedBundleException.class)
+                .hasMessageContaining("synthetic-world / synthetic_count: the property has no measurements by owner decision")
+                .hasMessageContaining("nothing was committed");
+        assertThat(snapshot()).isEqualTo(afterFirst);
+    }
+
     @Test
     void aRowWithTheSameKeyButDifferentContentAbortsAndLeavesTheDatabaseUnchanged() throws Exception {
         apply(read(SeedTestBundles.valid()));
@@ -301,6 +355,27 @@ class SeedLoaderTest {
         }
 
         assertNothingWasWritten(before);
+    }
+
+    /**
+     * InnoDB does not give back AUTO_INCREMENT values after a rollback, so ids may have gaps. That is expected:
+     * nothing refers to a database id across runs, and the next run loads normally.
+     */
+    @Test
+    void aRolledBackRunMayLeaveGapsInTheIdsButTheNextRunLoadsTheSameContent() throws Exception {
+        SeedBundle bundle = read(SeedTestBundles.valid());
+        try (Connection real = dataSource.getConnection()) {
+            Connection failing = failingOnInsert(real, 9);
+            assertThatThrownBy(() -> new SeedLoader(failing, fixtures).apply(bundle))
+                    .isInstanceOf(SeedBundleException.class);
+        }
+
+        SeedReport report = apply(bundle);
+
+        assertThat(report.inserted()).isEqualTo(15);
+        assertThat(jdbc.queryForObject("SELECT id FROM category", Long.class))
+                .as("the rolled-back run used id 1").isGreaterThan(1L);
+        assertThat(apply(bundle).inserted()).isZero();
     }
 
     @Test
@@ -513,7 +588,8 @@ class SeedLoaderTest {
         withText.list("properties").add(SeedTestBundles.map("key", "synthetic_class", "label", "Synthetic class",
                 "canonicalUnit", null, "valueType", "TEXT", "displayOrder", 3, "description", null,
                 "valueZeroPolicy", "ALLOWED", "uncertaintyZeroPolicy", "ALLOWED",
-                "min", null, "minInclusive", false, "max", null, "maxInclusive", false, "noPrimary", false));
+                "min", null, "minInclusive", false, "max", null, "maxInclusive", false, "noPrimary", false,
+                "noMeasurements", false));
         Map<String, Object> text = SeedTestBundles.paperMeasurement("synthetic_class", SeedTestBundles.ID_A, null,
                 null, true);
         text.put("valueText", "synthetic class Z");
