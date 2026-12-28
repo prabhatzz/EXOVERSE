@@ -11,37 +11,71 @@ import { server } from "../test/msw/server";
 import { problemResponse } from "../test/searchFixtures";
 import { detailUrl, emptyRelated, fullTopic, makeTopic, related, relatedUrl, source } from "../test/topicFixtures";
 
-function open(slug = fullTopic.slug) {
-  const router = createMemoryRouter(routes, { initialEntries: [`/topic/${slug}`] });
+function open(slug = fullTopic.slug, search = "") {
+  const router = createMemoryRouter(routes, { initialEntries: [`/topic/${slug}${search}`] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry, retryDelay: 0 } } });
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
   return Object.assign(userEvent.setup(), { client });
 }
 
-it("loads identity and overview first, gives the heading focus, and discloses sourced measurements by keyboard", async () => {
+it("loads identity and overview first and gives the heading focus", async () => {
   server.use(http.get(detailUrl, () => HttpResponse.json(fullTopic)), emptyRelated);
-  const user = open();
+  open();
   expect(screen.getByText("Loading topic…")).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: fullTopic.name })).toHaveFocus();
   expect(document.title).toBe(`${fullTopic.name} — Exoverse`);
   for (const text of ["Synthetic Category", "Established", "Under investigation", "Synthetic research note.", "Synthetic introduction.", "Second paragraph."]) {
     expect(screen.getByText(text)).toBeVisible();
   }
-  const toggle = screen.getByRole("button", { name: /Explore the science/i });
-  const panel = document.getElementById(toggle.getAttribute("aria-controls")!)!;
-  expect(panel).toHaveAttribute("inert");
-  toggle.focus();
-  await user.keyboard("{Enter}");
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(panel).not.toHaveAttribute("inert");
-  for (const text of ["0.125 +0.01/−0.02 m", "Model prediction", "Theoretical", "2 measurements", "1 measurement", "Synthetic class"]) {
-    expect(within(panel).getByText(text)).toBeVisible();
-  }
-  await user.keyboard(" ");
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await user.tab();
-  expect(panel.contains(document.activeElement)).toBe(false);
+});
+
+it("tables every value with its uncertainty, unit, value kind, evidence label and source, open from the start", async () => {
+  server.use(http.get(detailUrl, () => HttpResponse.json(fullTopic)), emptyRelated);
+  open();
+  const table = within(await screen.findByRole("region", { name: "Measurements" })).getByRole("table");
+  expect(within(table).getAllByRole("columnheader").map(cell => cell.textContent))
+    .toEqual(["Quantity", "Value", "Uncertainty", "Unit", "Value kind", "Evidence", "Source"]);
+  const [, number, text] = within(table).getAllByRole("row");
+  const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map(cell => cell.textContent);
+  expect(within(number!).getByRole("rowheader")).toHaveTextContent("Synthetic property2 measurements");
+  expect(cells(number!)).toEqual(["0.125", "+0.01/−0.02", "m", "Model prediction", "Theoretical", "Synthetic citation · 2020-02"]);
+  expect(within(number!).getByRole("link", { name: "Synthetic citation" })).toHaveAttribute("href", source.url);
+  // Nothing stored is said to be nothing stored, never left to look like an exact value.
+  expect(within(text!).getByRole("rowheader")).toHaveTextContent("Synthetic classification1 measurement");
+  expect(cells(text!)).toEqual(["Synthetic class", "None stored", "None", "Estimated", "Hypothesis", "Synthetic citation · 2020-02"]);
   expect(screen.queryByText(/studies differ/i)).not.toBeInTheDocument();
+});
+
+it("repeats the first three values beside the title, each still with its kind, evidence label and source", async () => {
+  const property = fullTopic.keyProperties[0]!;
+  const keyProperties = [1, 2, 3, 4].map(n => ({ ...property, key: `p${n}`, label: `Property ${n}` }));
+  server.use(http.get(detailUrl, () => HttpResponse.json(makeTopic({ keyProperties }))), emptyRelated);
+  open();
+  await screen.findByRole("heading", { name: fullTopic.name });
+  const values = document.querySelector("header dl") as HTMLElement;
+  expect(within(values).getAllByRole("term").map(term => term.textContent)).toEqual(["Property 1", "Property 2", "Property 3"]);
+  expect(within(values).getAllByRole("definition")[0]).toHaveTextContent("0.125 +0.01/−0.02 m · Model prediction · Theoretical · Synthetic citation");
+});
+
+it("leaves a value too long for the margin to the table", async () => {
+  const [number, text] = fullTopic.keyProperties;
+  const long = { ...text!, key: "long", label: "Long classification", valueText: "A synthetic classification that takes a whole sentence to state" };
+  server.use(http.get(detailUrl, () => HttpResponse.json(makeTopic({ keyProperties: [long, number!] }))), emptyRelated);
+  open();
+  await screen.findByRole("heading", { name: fullTopic.name });
+  const values = document.querySelector("header dl") as HTMLElement;
+  expect(within(values).getAllByRole("term").map(term => term.textContent)).toEqual([number!.label]);
+  expect(within(screen.getByRole("table")).getByText(long.valueText)).toBeInTheDocument();
+});
+
+it("says where the topic sits, and that its drawing is not a picture of it", async () => {
+  server.use(http.get(detailUrl, () => HttpResponse.json(fullTopic)), emptyRelated);
+  open();
+  const trail = await screen.findByRole("navigation", { name: "Breadcrumb" });
+  expect(within(trail).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")]))
+    .toEqual([["Explore", "/explore"], [fullTopic.category.name, `/explore?category=${fullTopic.category.slug}`]]);
+  expect(within(trail).getByText(fullTopic.name)).toHaveAttribute("aria-current", "page");
+  expect(screen.getByText(/Not a picture of/)).toHaveTextContent(`Illustration · Not a picture of ${fullTopic.name}`);
 });
 
 it("shows evidence by text and shape only, with no evidence-specific color", async () => {
@@ -74,7 +108,7 @@ it("keeps a loaded topic visible when a background refetch fails", async () => {
   expect(screen.queryByText("Topic unavailable")).not.toBeInTheDocument();
 });
 
-it("shows the experience launcher only when the topic has one, between Overview and Explore the Science", async () => {
+it("opens a topic with an experience on its planet, with the title and first values around it, and other topics on the drawing", async () => {
   let experienceCalls = 0;
   server.use(http.get(detailUrl, ({ params }) => HttpResponse.json(params.slug === "with-experience"
     ? makeTopic({ ...fullTopic, slug: "with-experience", experience: experienceSummary }) : fullTopic)),
@@ -82,19 +116,44 @@ it("shows the experience launcher only when the topic has one, between Overview 
 
   open();
   await screen.findByRole("heading", { name: fullTopic.name });
-  expect(screen.queryByRole("button", { name: "Launch experience" })).not.toBeInTheDocument();
-  expect(screen.queryByText("Visualization")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Enter observatory" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Artist’s impression.")).not.toBeInTheDocument();
   cleanup();
 
   open("with-experience");
-  await screen.findByRole("heading", { name: fullTopic.name });
-  const launcher = screen.getByRole("region", { name: experienceSummary.title });
-  expect(within(launcher).getByRole("button", { name: "Launch experience" })).toBeVisible();
-  const overview = screen.getByRole("heading", { name: "Overview" });
-  const science = screen.getByRole("button", { name: /Explore the science/i });
-  expect(overview.compareDocumentPosition(launcher) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(launcher.compareDocumentPosition(science) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(experienceCalls).toBe(0); // nothing is fetched until Launch
+  const title = await screen.findByRole("heading", { level: 1, name: fullTopic.name });
+  const stage = title.closest("header")!;
+  expect(title).toHaveFocus();
+  expect(within(stage).getByRole("region", { name: experienceSummary.title })).toContainElement(screen.getByRole("button", { name: "Enter observatory" }));
+  expect(within(stage).getByRole("img", { name: /imagined rocky world/ })).toBeVisible();
+  expect(within(stage).getByText("Artist’s impression.")).toBeVisible();
+  // Every value beside the planet keeps its kind, evidence label and source.
+  expect(within(stage).getAllByRole("definition")[0]).toHaveTextContent("0.125 +0.01/−0.02 mModel prediction · TheoreticalSynthetic citation");
+  expect(experienceCalls).toBe(0); // nothing is fetched until the visitor enters
+});
+
+// VIS-C12: the invented planet, its picture and its turning are for experiences marked synthetic, and for nothing else.
+it.each([
+  ["a real world, whose approved type is PLANET_VIEWER", "TRAPPIST-1e", "trappist-1e", "PLANET_VIEWER"],
+  ["a type the frontend does not know", "TRAPPIST-1e", "trappist-1e", "SOMETHING_NEW"],
+  ["an empty type", "TRAPPIST-1e", "trappist-1e", ""],
+  ["a type that only resembles the mark", "TRAPPIST-1e", "trappist-1e", "synthetic_planet_viewer"],
+  ["a topic that is synthetic by name and address only", "Synthetic demo sphere", "demo-synthetic-sphere", "PLANET_VIEWER"],
+])("never shows the invented planet for %s, not even at the observatory's address", async (_, name, slug, experienceType) => {
+  let experienceCalls = 0;
+  server.use(http.get(detailUrl, () => HttpResponse.json(makeTopic({ ...fullTopic, name, slug, experience: { ...experienceSummary, slug: `${slug}-synthetic`, experienceType } }))),
+    http.get(experienceUrl, () => { experienceCalls++; return HttpResponse.json({}); }), emptyRelated);
+
+  open(slug, "?view=observatory");
+  await screen.findByRole("heading", { level: 1, name });
+  expect(document.querySelector(".world-stage")).not.toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: /imagined rocky world/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Enter observatory" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("application")).not.toBeInTheDocument();
+  // A still drawing instead, which says what it is; the topic's own content is all there.
+  expect(screen.getByText(/Not a picture of/)).toHaveTextContent(`Illustration · Not a picture of ${name}`);
+  expect(screen.getByRole("region", { name: "Measurements" })).toBeVisible();
+  expect(experienceCalls).toBe(0);
 });
 
 it("retains timeline order, date precision and source provenance", async () => {

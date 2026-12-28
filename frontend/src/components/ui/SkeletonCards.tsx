@@ -1,9 +1,10 @@
 /** Placeholder cards in the shape of the list that is loading. The visible text beside them says what loads. */
 export function SkeletonCards({ count, className }: { count: number; className: string }) {
-  return <ul aria-hidden="true" className={`grid gap-3 motion-safe:animate-pulse ${className}`}>
-    {Array.from({ length: count }, (_, index) => <li key={index} className="rounded border border-dim/40 bg-surface p-5">
-      <div className="h-6 w-1/2 rounded bg-surface-raised" />
-      <div className="mt-4 h-4 w-3/4 rounded bg-surface-raised" />
+  return <ul aria-hidden="true" className={`grid gap-5 motion-safe:animate-pulse ${className}`}>
+    {Array.from({ length: count }, (_, index) => <li key={index} className="border border-line p-6">
+      <div className="h-7 w-28 bg-surface" />
+      <div className="mt-4 h-7 w-3/5 bg-surface-raised" />
+      <div className="mt-3 h-5 w-4/5 bg-surface" />
     </li>)}
   </ul>;
 }

@@ -28,23 +28,54 @@ function open(path = "/") {
   return Object.assign(userEvent.setup(), { router });
 }
 
-it("shows the static placeholder hero with the title, tagline and a link to the Explore section", async () => {
+it("opens with the title, both ways in, and a drawing that is labelled as an artist's impression", async () => {
   server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
   open();
-  expect(screen.getByRole("heading", { name: "Exoverse", level: 1 })).toBeVisible();
-  expect(screen.getByText("Worlds beyond our own")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Explore the collections" })).toHaveAttribute("href", "/#explore");
+  expect(screen.getByRole("heading", { name: "Worlds beyond our own.", level: 1 })).toBeVisible();
+  const hero = screen.getByRole("region", { name: "Worlds beyond our own." });
+  expect(within(hero).getByRole("link", { name: "Start exploring" })).toHaveAttribute("href", "/explore");
+  expect(within(hero).getByRole("link", { name: "Explore the unknown" })).toHaveAttribute("href", "/#premise");
+  expect(within(hero).getByText("Artist’s impression")).toBeVisible();
   expect(document.title).toBe("Exoverse — Worlds beyond our own");
-  // The neutral stand-in for the M7 artwork is decoration only: it says nothing and is skipped by screen readers.
-  expect(screen.getByRole("region", { name: "Exoverse" }).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  for (const drawing of hero.querySelectorAll("svg")) expect(drawing).toHaveAttribute("aria-hidden", "true");
   await screen.findByText("Synthetic First");
+});
+
+it("counts the topics and collections from the server, and claims no count it does not have", async () => {
+  server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
+  open();
+  const premise = screen.getByRole("region", { name: "Premise" });
+  expect(premise).not.toHaveTextContent(/\d (topics|collections)/);
+  expect(await within(premise).findByText("Counted from Exoverse’s own database")).toBeVisible();
+  expect(premise).toHaveTextContent("3 topics");
+  expect(premise).toHaveTextContent("3 collections");
+  expect(premise).not.toHaveTextContent(/measurements|sources/);
+});
+
+it("explains the four visual classes, with Hypothetical as a qualifier and not a fifth class", () => {
+  server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
+  open();
+  const legend = screen.getByRole("region", { name: "How to read what you see" });
+  expect(within(legend).getAllByRole("term").map(term => term.textContent))
+    .toEqual(["Observed image", "Scientific visualization", "Illustrative visualization", "Artist’s impression"]);
+  expect(legend).toHaveTextContent("It never replaces the class.");
+});
+
+it("searches the atlas from the home page, showing the results on the Explore page", async () => {
+  server.use(
+    http.get(categoriesUrl, () => HttpResponse.json(categories)),
+    http.get("*/api/v1/topics/search", () => HttpResponse.json({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 })),
+  );
+  const user = open();
+  await user.type(screen.getByRole("searchbox", { name: "Search the atlas" }), " red planet {Enter}");
+  expect(user.router.state.location.pathname + user.router.state.location.search).toBe("/explore?q=red+planet");
 });
 
 it("lists the collections in the server's order with their published-topic counts", async () => {
   server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
   open();
-  const section = screen.getByRole("region", { name: "Explore" });
-  const cards = await within(section).findAllByRole("listitem");
+  const section = screen.getByRole("region", { name: "The index" });
+  const cards = within(await within(section).findByRole("list", { name: "Collections" })).getAllByRole("listitem");
   expect(cards.map(card => within(card).getByRole("heading", { level: 3 }).textContent))
     .toEqual(["Synthetic First", "Synthetic Single", "Synthetic Empty"]);
   expect(cards[0]).toHaveTextContent("2 published topics");
@@ -55,8 +86,8 @@ it("lists the collections in the server's order with their published-topic count
 it("links each collection with published topics to its Explore page, and an empty one nowhere", async () => {
   server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
   open();
-  const section = screen.getByRole("region", { name: "Explore" });
-  const cards = await within(section).findAllByRole("listitem");
+  const section = screen.getByRole("region", { name: "The index" });
+  const cards = within(await within(section).findByRole("list", { name: "Collections" })).getAllByRole("listitem");
   expect(within(cards[0]!).getByRole("link", { name: "Synthetic First" })).toHaveAttribute("href", "/explore?category=syn-first");
   expect(within(cards[1]!).getByRole("link", { name: "Synthetic Single" })).toHaveAttribute("href", "/explore?category=syn-single");
   expect(within(cards[2]!).queryByRole("link")).not.toBeInTheDocument();
@@ -75,11 +106,11 @@ it("announces loading while the collections are on their way", async () => {
     return HttpResponse.json(categories);
   }));
   open();
-  const section = screen.getByRole("region", { name: "Explore" });
+  const section = screen.getByRole("region", { name: "The index" });
   expect(within(section).getByRole("status")).toHaveTextContent("Loading collections…");
   // Skeleton cards hold the list's place (Blueprint v0.3 section 8); only the text above is announced.
-  expect(within(section).queryByRole("list")).not.toBeInTheDocument();
-  expect(within(section).getByRole("list", { hidden: true })).toHaveAttribute("aria-hidden", "true");
+  expect(within(section).queryByRole("list", { name: "Collections" })).not.toBeInTheDocument();
+  expect(section.querySelector("ul[aria-hidden='true']")).toBeInTheDocument();
   expect(await within(section).findByText("Synthetic First")).toBeVisible();
   expect(within(section).queryByRole("status")).not.toBeInTheDocument();
 });
@@ -102,14 +133,14 @@ it("says so when no collection exists yet", async () => {
   server.use(http.get(categoriesUrl, () => HttpResponse.json({ items: [] })));
   open();
   expect(await screen.findByText("No collections are published yet.")).toBeVisible();
-  expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Collections" })).not.toBeInTheDocument();
 });
 
-it("moves focus to the Explore section when the hero link is followed", async () => {
+it("moves focus to the Premise when the hero link is followed", async () => {
   server.use(http.get(categoriesUrl, () => HttpResponse.json(categories)));
   const user = open();
-  await user.click(screen.getByRole("link", { name: "Explore the collections" }));
-  expect(screen.getByRole("heading", { name: "Explore", level: 2 })).toHaveFocus();
+  await user.click(screen.getByRole("link", { name: "Explore the unknown" }));
+  expect(screen.getByRole("heading", { name: "Premise", level: 2 })).toHaveFocus();
 });
 
 it("offers Explore in the primary navigation, leading to the Explore page", async () => {
@@ -122,5 +153,5 @@ it("offers Explore in the primary navigation, leading to the Explore page", asyn
   const explore = within(nav).getByRole("link", { name: "Explore" });
   expect(explore).toHaveAttribute("href", "/explore");
   await user.click(explore);
-  expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Explore the universe.", level: 1 })).toHaveFocus();
 });

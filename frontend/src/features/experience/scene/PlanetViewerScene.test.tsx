@@ -1,78 +1,176 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode, Ref } from "react";
-import { PerspectiveCamera, Spherical } from "three";
+import { PerspectiveCamera } from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { experienceDetail } from "../../../test/experienceFixtures";
-import type { ExperienceDetail } from "../types";
+import type { ExperienceSceneProps } from "../types";
 import PlanetViewerScene from "./PlanetViewerScene";
-import { INITIAL_POSITION, ROTATE_STEP, ZOOM_FACTOR } from "./viewControls";
+import { HOME } from "./viewControls";
 
-// jsdom has no WebGL, so React Three Fiber is replaced. The stand-in <Canvas> renders a plain <canvas>
-// and gives its children a real camera and that element, so the scene's real OrbitControls, buttons and
-// listeners run against them. Nothing here draws a pixel: real rendering is a browser check (README).
-const r3f = vi.hoisted(() => ({ props: {} as Record<string, unknown>, cameras: [] as PerspectiveCamera[], invalidate: vi.fn() }));
+// jsdom has no WebGL. The canvas is a stand-in that gives the scene a real camera; the planet and the stars,
+// which are only drawing, are left out. The camera, its controls and the buttons are the real ones.
+const r3f = vi.hoisted(() => ({
+  camera: null as unknown, props: {} as Record<string, unknown>, invalidate: vi.fn(),
+  frame: null as ((state: unknown, seconds: number) => void) | null,
+}));
 vi.mock("@react-three/fiber", async () => {
-  const React = await import("react");
-  const { PerspectiveCamera } = await import("three");
-  type State = { camera: PerspectiveCamera; gl: { domElement: HTMLCanvasElement }; invalidate: () => void };
-  const Three = React.createContext<State | null>(null);
-  function Canvas({ ref, children, frameloop, dpr, flat, camera, gl, ...dom }:
-    { ref?: Ref<HTMLCanvasElement>; children?: ReactNode; [prop: string]: unknown }) {
-    r3f.props = { frameloop, dpr, flat, camera, gl };
-    const [state, setState] = React.useState<State | null>(null);
-    const attach = React.useCallback((canvas: HTMLCanvasElement | null) => {
-      if (typeof ref === "function") ref(canvas);
-      else if (ref) ref.current = canvas;
-      if (!canvas) return;
-      const sceneCamera = new PerspectiveCamera();
-      r3f.cameras.push(sceneCamera);
-      setState({ camera: sceneCamera, gl: { domElement: canvas }, invalidate: r3f.invalidate });
-    }, [ref]);
-    return <div {...dom}><canvas ref={attach} />{state && <Three.Provider value={state}>{children}</Three.Provider>}</div>;
-  }
-  return { Canvas, useThree: <T,>(select: (state: State) => T) => select(React.useContext(Three)!) };
+  const { createContext, useContext, useState } = await import("react");
+  const Element = createContext<HTMLCanvasElement | null>(null);
+  return {
+    Canvas: ({ ref, children, ...props }: { ref: Ref<HTMLCanvasElement>; children: ReactNode }) => {
+      const [element, setElement] = useState<HTMLCanvasElement | null>(null);
+      r3f.props = props;
+      return <><canvas ref={node => {
+        setElement(node);
+        if (typeof ref === "function") ref(node); else if (ref) ref.current = node;
+      }} />{element && <Element value={element}>{children}</Element>}</>;
+    },
+    useThree: (select: (state: unknown) => unknown) => {
+      const domElement = useContext(Element);
+      return select({ camera: r3f.camera, gl: { domElement }, invalidate: r3f.invalidate, size: SIZE });
+    },
+    useFrame: (callback: typeof r3f.frame) => { r3f.frame = callback; },
+  };
 });
-// The sphere and grid are Three.js objects only R3F can mount; their disposal is R3F's (see README).
-vi.mock("./PlanetModel", () => ({ PlanetModel: () => null }));
+const SIZE = { width: 1000, height: 800 };
+vi.mock("./Backdrop", () => ({ Backdrop: () => null }));
+const model = vi.hoisted(() => ({ prepared: true, finish: () => {} }));
+vi.mock("./PlanetModel", async () => {
+  const { useEffect } = await import("react");
+  return { PlanetModel: ({ onPrepared }: { onPrepared: () => void }) => {
+    useEffect(() => { model.finish = onPrepared; if (model.prepared) onPrepared(); }, [onPrepared]);
+    return null;
+  } };
+});
 
-let slot: HTMLDivElement;
+let page: { poster: HTMLElement; surface: HTMLElement; slot: HTMLElement };
+const camera = () => r3f.camera as PerspectiveCamera;
+// In jsdom <group>, which turns the planet, is an unknown HTML element, so it is given the one property it needs.
+const planet = () => document.querySelector("group") as unknown as { rotation: { y: number } };
+const frames = (count: number) => act(() => { planet().rotation ??= { y: 0 }; for (let i = 0; i < count; i++) r3f.frame!(null, 0.05); });
+
 beforeEach(() => {
-  slot = document.createElement("div");
-  document.body.append(slot);
-  r3f.cameras = [];
+  r3f.camera = new PerspectiveCamera(30);
+  model.prepared = true;
   r3f.invalidate.mockClear();
+  vi.spyOn(console, "error").mockImplementation(() => {}); // React does not know <mesh> outside a real Canvas
+  const make = () => document.body.appendChild(document.createElement("div"));
+  page = { poster: make(), surface: make(), slot: make() };
+  page.surface.tabIndex = 0;
+  page.poster.getBoundingClientRect = () => new DOMRect(300, 100, 600, 600);
 });
 afterEach(() => {
-  slot.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  Object.values(page).forEach(element => element.remove());
 });
 
-function renderScene(experience: ExperienceDetail = experienceDetail) {
-  const onContextLost = vi.fn();
-  const view = render(<PlanetViewerScene experience={experience} controlsSlot={slot} onContextLost={onContextLost} />);
-  return { ...view, onContextLost };
+function renderScene() {
+  const handlers = { onReady: vi.fn(), onStance: vi.fn<ExperienceSceneProps["onStance"]>(), onContextLost: vi.fn() };
+  const view = render(<PlanetViewerScene poster={page.poster} surface={page.surface} controlsSlot={page.slot} {...handlers} />);
+  return { ...view, ...handlers };
 }
 
-const camera = () => r3f.cameras.at(-1)!;
-const canvas = () => document.querySelector("canvas")!;
-const cameraView = () => new Spherical().setFromVector3(camera().position);
-const CONTROL_NAMES = ["Rotate left", "Rotate right", "Rotate up", "Rotate down", "Zoom in", "Zoom out", "Reset view"];
+it("draws on demand, at a capped pixel ratio, on a canvas that takes no input and is not announced", () => {
+  renderScene();
+  expect(r3f.props).toMatchObject({
+    frameloop: "demand", dpr: [1, 2], gl: { powerPreference: "default" }, "aria-hidden": "true", style: { pointerEvents: "none" },
+  });
+});
 
-/** Listeners added to and removed from canvases, the document and the window, from now until the test ends. */
-function liveListeners() {
+it("stands the planet where the poster is", () => {
+  renderScene();
+  // The poster's centre is (600, 400) on a 1000 × 800 canvas: the lens is shifted by the difference.
+  expect(camera().view).toMatchObject({ fullWidth: 1000, fullHeight: 800, offsetX: -100, offsetY: 0 });
+});
+
+it("shows no view controls but Pause motion: no arrows and no zoom buttons", () => {
+  renderScene();
+  expect(within(page.slot).getAllByRole("button").map(button => button.textContent)).toEqual(["Pause motion"]);
+});
+
+it("offers Reset view only once the visitor has moved the planet, and hands the focus back to it", async () => {
+  const { onStance } = renderScene();
+  const user = userEvent.setup();
+  act(() => page.surface.focus());
+  await user.keyboard("{ArrowLeft}");
+  expect(onStance).toHaveBeenLastCalledWith("turned");
+
+  await user.click(screen.getByRole("button", { name: "Reset view" }));
+
+  expect(onStance).toHaveBeenLastCalledWith("home");
+  expect(page.surface).toHaveFocus();
+  expect(screen.queryByRole("button", { name: "Reset view" })).not.toBeInTheDocument();
+  frames(200);
+  expect(camera().position.distanceTo(HOME)).toBeLessThan(0.01);
+});
+
+it("stops drawing when motion is paused, and starts again on resume", async () => {
+  renderScene();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Pause motion" }));
+  frames(300);
+  r3f.invalidate.mockClear();
+  frames(1);
+  expect(r3f.invalidate).not.toHaveBeenCalled();
+
+  const angle = planet().rotation.y;
+  await user.click(screen.getByRole("button", { name: "Resume motion" }));
+  frames(200); // ten seconds: long enough at rest for the slow turn to start again
+  expect(r3f.invalidate).toHaveBeenCalled();
+  expect(planet().rotation.y).toBeGreaterThan(angle + 0.05);
+});
+
+it("draws nothing while the planet is off the screen", () => {
+  let report!: (entries: { isIntersecting: boolean }[]) => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: typeof report) { report = callback; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  const { unmount } = renderScene();
+  act(() => report([{ isIntersecting: false }]));
+  expect(r3f.props.frameloop).toBe("never");
+  act(() => report([{ isIntersecting: true }]));
+  expect(r3f.props.frameloop).toBe("demand");
+  unmount();
+  expect(disconnect).toHaveBeenCalledOnce();
+});
+
+it("draws nothing behind the poster while the planet is being prepared, and says when it has drawn it", async () => {
+  model.prepared = false;
+  const { onReady } = renderScene();
+  expect(r3f.props.frameloop).toBe("never");
+
+  act(() => model.finish());
+  expect(r3f.props.frameloop).toBe("demand");
+  await new Promise(resolve => setTimeout(resolve, 60));
+  expect(onReady).not.toHaveBeenCalled(); // prepared is not drawn
+
+  frames(3);
+  await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+});
+
+it("reports a lost WebGL context to the launcher, and stops listening once unmounted", () => {
+  const { container, onContextLost, unmount } = renderScene();
+  const canvas = container.querySelector("canvas")!;
+  fireEvent(canvas, new Event("webglcontextlost"));
+  expect(onContextLost).toHaveBeenCalledOnce();
+  unmount();
+  fireEvent(canvas, new Event("webglcontextlost"));
+  expect(onContextLost).toHaveBeenCalledOnce();
+});
+
+it("leaves no listener behind, however often it is opened and closed", () => {
   const live = new Set<string>();
   const ids = new WeakMap<object, number>();
-  let nextId = 0;
-  const id = (value: object) => {
-    if (!ids.has(value)) ids.set(value, ++nextId);
-    return ids.get(value)!;
-  };
-  const watched = (target: EventTarget) => target instanceof HTMLCanvasElement || target === document || target === window;
+  let last = 0;
+  const id = (value: object) => { if (!ids.has(value)) ids.set(value, ++last); return ids.get(value)!; };
+  const watched = (target: EventTarget) => target === page.surface || target === document || target === window;
   const key = (target: EventTarget, type: string, listener: object, options?: boolean | EventListenerOptions) =>
     `${id(target)}|${type}|${id(listener)}|${typeof options === "boolean" ? options : Boolean(options?.capture)}`;
-  const add = EventTarget.prototype.addEventListener;
-  const remove = EventTarget.prototype.removeEventListener;
+  const { addEventListener: add, removeEventListener: remove } = EventTarget.prototype;
   vi.spyOn(EventTarget.prototype, "addEventListener").mockImplementation(function (this: EventTarget, type, listener, options) {
     if (listener && watched(this)) live.add(key(this, type, listener, options));
     add.call(this, type, listener, options);
@@ -81,128 +179,11 @@ function liveListeners() {
     if (listener && watched(this)) live.delete(key(this, type, listener, options));
     remove.call(this, type, listener, options);
   });
-  return live;
-}
-
-it("renders an on-demand, pixel-ratio-capped canvas, labelled as an illustrative sphere", () => {
-  renderScene();
-
-  const image = screen.getByRole("img", { name: /^Interactive 3D view for Synthetic experience: a plain sphere with a latitude and longitude grid\./ });
-  expect(image).toHaveAccessibleDescription("Synthetic experience description.");
-  expect(image.querySelector("canvas")).toBe(canvas());
-  expect(r3f.props).toMatchObject({ frameloop: "demand", dpr: [1, 2], flat: true, gl: { powerPreference: "default" } });
-  expect(r3f.props.camera).toMatchObject({ position: INITIAL_POSITION });
-  expect(r3f.invalidate).toHaveBeenCalledOnce(); // the first frame; after that, only on change
-});
-
-it("has no accessible description when the experience has none", () => {
-  renderScene({ ...experienceDetail, description: null });
-  expect(screen.getByRole("img", { name: /^Interactive 3D view/ })).not.toHaveAttribute("aria-describedby");
-});
-
-it("renders the seven named controls and the pointer hint into the reserved slot, not into the frame", () => {
-  const { container } = renderScene();
-
-  const group = within(slot).getByRole("group", { name: "View controls" });
-  expect(group).toHaveAccessibleDescription("Drag to rotate · scroll or pinch to zoom");
-  const buttons = within(group).getAllByRole("button");
-  expect(buttons.map(button => button.getAttribute("type"))).toEqual(Array(7).fill("button"));
-  CONTROL_NAMES.forEach((name, i) => expect(buttons[i]).toHaveAccessibleName(name));
-  expect(within(buttons[0]!).getByText("←")).toHaveAttribute("aria-hidden", "true");
-  expect(within(container).queryByRole("button")).not.toBeInTheDocument();
-});
-
-it("works from the keyboard: Tab reaches each control in order, and Enter or Space moves the real camera", async () => {
-  renderScene();
-  const user = userEvent.setup();
-  const expectView = (theta: number, polarDegrees: number, radius: number) => {
-    const { theta: t, phi, radius: r } = cameraView();
-    expect(t).toBeCloseTo(theta);
-    expect(phi).toBeCloseTo(polarDegrees * Math.PI / 180);
-    expect(r).toBeCloseTo(radius);
-  };
-  const steps: [name: string, keys: string, check: () => void][] = [
-    ["Rotate left", "{Enter}", () => expectView(ROTATE_STEP, 75, 5)],
-    ["Rotate right", "  ", () => expectView(-ROTATE_STEP, 75, 5)],
-    ["Rotate up", "{Enter}", () => expectView(-ROTATE_STEP, 90, 5)],
-    ["Rotate down", "  ", () => expectView(-ROTATE_STEP, 60, 5)],
-    ["Zoom in", "{Enter}", () => expectView(-ROTATE_STEP, 60, 5 * ZOOM_FACTOR)],
-    ["Zoom out", "  ", () => expectView(-ROTATE_STEP, 60, 5 / ZOOM_FACTOR)],
-    ["Reset view", "{Enter}", () => expectView(0, 75, 5)],
-  ];
-  for (const [name, keys, check] of steps) {
-    await user.tab();
-    expect(within(slot).getByRole("button", { name })).toHaveFocus();
-    const redraws = r3f.invalidate.mock.calls.length;
-    await user.keyboard(keys);
-    check();
-    expect(r3f.invalidate.mock.calls.length).toBeGreaterThan(redraws); // each change asks for a frame
-  }
-});
-
-it("adds no keyboard shortcuts: arrow, plus, minus and R keys on the page leave the camera alone", async () => {
-  renderScene();
-  const user = userEvent.setup();
-  // With modifiers too: OrbitControls' own key handling (deliberately not enabled) rotates on Ctrl/Shift+arrow.
-  await user.keyboard("{ArrowLeft}{ArrowUp}{ArrowRight}{ArrowDown}+-r{Control>}{ArrowLeft}{/Control}{Shift>}{ArrowUp}{/Shift}");
-  camera().position.toArray().forEach((value, i) => expect(value).toBeCloseTo(INITIAL_POSITION[i]!));
-});
-
-it("connects OrbitControls to the scene's canvas: a drag turns the camera and a wheel zooms, each asking for a frame", () => {
-  renderScene();
-  const element = canvas();
-  Object.defineProperty(element, "clientHeight", { value: 400 }); // jsdom has no layout or pointer capture
-  element.setPointerCapture = () => {};
-  element.releasePointerCapture = () => {};
-  const redraws = r3f.invalidate.mock.calls.length;
-
-  fireEvent.pointerDown(element, { pointerId: 1, pointerType: "mouse", button: 0, clientX: 100, clientY: 100 });
-  fireEvent.pointerMove(document, { pointerId: 1, pointerType: "mouse", clientX: 60, clientY: 100 });
-  fireEvent.pointerUp(document, { pointerId: 1, pointerType: "mouse", clientX: 60, clientY: 100 });
-  expect(cameraView().theta).toBeGreaterThan(0.1);
-  fireEvent.wheel(element, { deltaY: -200 });
-  expect(cameraView().radius).toBeLessThan(5);
-  expect(r3f.invalidate.mock.calls.length).toBeGreaterThan(redraws + 1);
-});
-
-it("reports a lost WebGL context to the launcher, and stops listening once unmounted", () => {
-  const { onContextLost, unmount } = renderScene();
-  const element = canvas();
-
-  fireEvent(element, new Event("webglcontextlost"));
-  expect(onContextLost).toHaveBeenCalledOnce();
-  unmount();
-  fireEvent(element, new Event("webglcontextlost"));
-  expect(onContextLost).toHaveBeenCalledOnce();
-});
-
-it("on unmount, disposes of OrbitControls, removes every listener it added and empties the slot", () => {
-  const live = liveListeners();
-  const { unmount } = renderScene();
-  const element = canvas();
-  expect(live.size).toBeGreaterThan(0); // OrbitControls' pointer, wheel and document key listeners, plus context loss
-  expect(element.style.touchAction).toBe("none");
-
-  unmount();
-
-  expect([...live]).toEqual([]);
-  expect(element.style.touchAction).toBe(""); // OrbitControls disconnected from the canvas
-  expect(slot).toBeEmptyDOMElement();
-});
-
-it("opening and closing repeatedly leaves no listeners behind, and a closed scene's camera no longer moves", () => {
-  const live = liveListeners();
-  let listenersWhileOpen: number | undefined;
   for (let round = 0; round < 3; round++) {
     const { unmount } = renderScene();
-    listenersWhileOpen ??= live.size;
-    expect(live.size).toBe(listenersWhileOpen); // the same set each time, never accumulating
-    const element = canvas();
-    const closedCamera = camera();
+    expect(live.size).toBeGreaterThan(5);
     unmount();
-    expect(live.size).toBe(0);
-    fireEvent.wheel(element, { deltaY: -200 });
-    expect(closedCamera.position.length()).toBeCloseTo(5);
+    expect([...live]).toEqual([]);
+    expect(page.slot).toBeEmptyDOMElement();
   }
-  expect(r3f.cameras).toHaveLength(3);
 });

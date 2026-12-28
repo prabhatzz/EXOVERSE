@@ -52,7 +52,7 @@ it("exports the application routes for the current environment (tests run in dev
 
 it("does not link to the demo from the home page or the navigation", async () => {
   open(true, "/");
-  expect(await screen.findByRole("heading", { name: "Exoverse", level: 1 })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Worlds beyond our own.", level: 1 })).toBeVisible();
   expect(screen.queryByRole("link", { name: /demo/i })).not.toBeInTheDocument();
 });
 
@@ -109,14 +109,14 @@ it("starts a newly visited page at the top and restores the position on going ba
   expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 480);
 });
 
-it("scrolls to the Explore section, not the top, when the home page's hero link is followed, and still focuses it", async () => {
+it("scrolls to the Premise, not the top, when the home page's hero link is followed, and still focuses it", async () => {
   server.use(http.get("*/api/v1/categories", () => HttpResponse.json({ items: [] })));
   const { scrollTo, scrollIntoView } = spyOnScrolling();
   open(false, "/");
   scrollTo.mockClear();
 
-  await userEvent.setup().click(screen.getByRole("link", { name: "Explore the collections" }));
-  expect(scrollIntoView.mock.contexts).toEqual([document.getElementById("explore")]);
+  await userEvent.setup().click(screen.getByRole("link", { name: "Explore the unknown" }));
+  expect(scrollIntoView.mock.contexts).toEqual([document.getElementById("premise")]);
   expect(scrollTo).not.toHaveBeenCalled();
-  expect(screen.getByRole("heading", { level: 2, name: "Explore" })).toHaveFocus();
+  expect(screen.getByRole("heading", { level: 2, name: "Premise" })).toHaveFocus();
 });

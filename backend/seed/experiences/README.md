@@ -6,6 +6,8 @@ This folder is where the **reviewed, version-controlled experience bundle** will
 
 `experiences.json` is **absent on purpose**. Nothing may enter it until the owner has approved each experience's title, description, evidence label and topic link. No record here is approved data, and no experience exists for TRAPPIST-1e or any other topic yet. The loader and its tests run only against clearly synthetic bundles in the test sources.
 
+*(Owner decision VIS-C12, 28 December 2026.)* The Planet Viewer now draws an invented surface, which is allowed for the synthetic mockup planet only. Until the owner decides how it shows a real world, **no experience for a real topic may enter a bundle**. The loader does not check this, but the frontend is safe if one does: it draws the invented surface only for the type `SYNTHETIC_PLANET_VIEWER`, which this loader refuses. A `PLANET_VIEWER` topic shows its still collection drawing instead.
+
 Until real data is loaded, a topic answers `"experience": null` and `GET /api/v1/experiences/{slug}` answers `404`.
 
 ## Format (`experiences.json`)

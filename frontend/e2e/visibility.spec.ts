@@ -65,6 +65,7 @@ test("a draft or retired topic's address shows Topic not found", async ({ page }
 
 test("the top-nav search finds no draft or retired topic, by name, alias or prefix", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Search" }).click();
   const box = page.getByRole("combobox", { name: "Search topics" });
   const options = page.getByRole("listbox", { name: "Topic suggestions" }).getByRole("option");
   for (const term of SEARCH_TERMS) {
@@ -88,7 +89,7 @@ test("Explore search finds no draft or retired topic, by name, alias or prefix",
 test("collection counts and the collection's Explore list leave out draft and retired topics", async ({ page }) => {
   // The synthetic collection holds World (published), the older draft, and the draft and retired topics here.
   await page.goto("/");
-  const card = page.getByRole("region", { name: "Explore" }).getByRole("listitem")
+  const card = page.getByRole("region", { name: "The index" }).getByRole("listitem")
     .filter({ has: page.getByRole("link", { name: "Synthetic E2E Collection" }) });
   await expect(card).toContainText("1 published topic");
 

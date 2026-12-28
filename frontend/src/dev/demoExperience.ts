@@ -1,4 +1,5 @@
-import type { ExperienceDetail, ExperienceSummary } from "../features/experience/types";
+import { SYNTHETIC_PLANET, type SyntheticPlanetSummary } from "../features/experience/synthetic";
+import type { ExperienceDetail } from "../features/experience/types";
 
 /**
  * Local demo only. Synthetic: not a scientific record, not a model of any real world, and not seed data.
@@ -6,10 +7,10 @@ import type { ExperienceDetail, ExperienceSummary } from "../features/experience
  */
 export const DEMO_SLUG = "demo-synthetic-sphere";
 
-export const demoSummary: ExperienceSummary = {
+export const demoSummary: SyntheticPlanetSummary = {
   slug: DEMO_SLUG,
   title: "Synthetic demo sphere",
-  experienceType: "PLANET_VIEWER",
+  experienceType: SYNTHETIC_PLANET,
 };
 
 /**
@@ -19,5 +20,5 @@ export const demoSummary: ExperienceSummary = {
  */
 export const demoDetail: Omit<ExperienceDetail, "evidenceLabel"> = {
   ...demoSummary,
-  description: "Synthetic demonstration data, not a scientific record. A procedural sphere with a latitude and longitude grid; it does not model any real world.",
+  description: "Synthetic demonstration data, not a scientific record. A procedural planet with an invented surface; it does not model any real world.",
 };

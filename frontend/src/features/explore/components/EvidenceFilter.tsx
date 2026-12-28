@@ -11,8 +11,8 @@ import { FilterLink } from "./CollectionFilter";
  */
 export function EvidenceFilter({ category, active, disabled = false }: { category: string | null; active: EvidenceLabel | null | undefined; disabled?: boolean }) {
   const labelId = useId();
-  return <nav aria-labelledby={labelId} className="mt-4">
-    <p id={labelId} className="font-mono text-sm uppercase tracking-widest text-mist">Evidence</p>
+  return <nav aria-labelledby={labelId} className="mt-5">
+    <p id={labelId} className="caption text-mist">Evidence</p>
     <ul className="mt-2 flex flex-wrap gap-2">
       <li><FilterLink to={exploreHref({ category, page: 1 })} current={active === null} disabled={disabled}>Any evidence</FilterLink></li>
       {EVIDENCE_LABELS.map(label => <li key={label}>

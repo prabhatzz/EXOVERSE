@@ -11,6 +11,7 @@
 | v0.3, second amendment of 14 December 2026 | The owner's decisions VIS-C5 to VIS-C8 (section 2.5): the astronaut as a recurring companion, allowed inside the observatory as a restrained companion (Q-O); selected spatial transitions beyond the homepage (Q-R); the branching timeline as a later What If experience (Q-P); separate scientific topic records and hypothetical experience records (Q-Q). New open questions Q-T and Q-U. Q-N stays open. P19 to P26 stay proposed except where a decision states the same thing. The version number is unchanged |
 | v0.3, amendment of 15 December 2026 | The owner's decisions VIS-C9 (Q-T, the companion and the scene class), VIS-C10 (the black-hole visual direction) and VIS-C11 (the M4 functional homepage and the M7 cinematic homepage) (section 2.6). The P12 chrome wording is aligned with VIS-C3. Q-N and Q-U stay open. The version number is unchanged |
 | v0.3, restoration of 20 December 2026 | Committed, with its owner review still pending, together with the amendments it lists in section 17. No decision is added. Later owner decisions supersede some statements here, which are kept as written and read with this row: **Q-N** was decided on 19 December 2026 (owner decision B-J4, option A; SRS C22, Blueprint v0.4 D28): the wormhole illustrative prototype is Release 2 scope, and on 20 December 2026 the owner approved milestone M18 Wormhole illustrative prototype for it, so Release 2 is M9 to M18; its experience type is not approved. The Blueprint questions this document calls Q18 and Q19 (the classification and media models) are numbered **Q19 and Q20** in the committed Blueprint, because Q18 was used for the wormhole milestone. `CLAUDE.md` lists this specification as a source and, since 20 December 2026, the four visual classes; the audio kind is not yet in its scientific honesty list (a deferred step). The branching and multiverse text of section 19 [Proposed] was written before the owner's H3 clarification of 19 December 2026, which keeps three distinct subjects: Branching Timelines & Alternate Realities, the Many-Worlds Interpretation and the Cosmological Multiverse (`docs/content-research/future-exploration/CONSOLIDATED-OWNER-REVIEW.md` §2). Section 19 does not change H3, and nothing here approves topic content, an evidence label or publication. The version number is unchanged |
+| v0.3, amendment of 28 December 2026 | The owner's decisions VIS-C12 to VIS-C21 on the Release 1 visual implementation (section 2.7). They are dated exceptions and completions: the earlier rules are kept as written, with a dated note where one applies. Q-C is decided (VIS-C17). The owner review of the specification itself stays pending. The version number is unchanged |
 
 **Role:** the central reference for M6 and M7 visual and interaction work.
 - **Precedence:** it is consistent with the amended SRS v2.0, Technical Blueprint v0.4 (read with v0.3 as its base), Visual Guide v2.0 and Homepage Breakdown v0.2. If a conflict is found, the SRS and the Blueprints govern scope and architecture, and work stops until the owner decides.
@@ -162,6 +163,29 @@ The owner's execution brief of 15 December 2026 stated three decisions. Each is 
 
 ---
 
+### 2.7 Owner decisions of 28 December 2026 (Release 1 visual integration)
+
+On 28 December 2026 the owner approved ten decisions about the Release 1 visual implementation, each with the limits below. Most are dated exceptions: the rule they name is kept as written and still governs everything outside the exception. None of them changes the evidence labels, the four visual classes, the schema or an API.
+
+| ID | Subject | Decision | Limits | Rule it excepts or completes |
+| --- | --- | --- | --- | --- |
+| VIS-C12 | Invented planet surface and rotation | **The Planet Viewer may show an invented surface, limb glow, light and slow turn**, with a caption that says they are invented. | (1) Only for the synthetic mockup planet. (2) A real object shows only established, sourced properties, as §10 item 2 says. (3) No experience for a real topic is loaded while the viewer draws the invented surface; the owner decides again first. | Exception to §10 item 2 |
+| VIS-C13 | Who sets the visual class | **The class written in the frontend stays until the M6 migration.** | Temporary. Backend classification remains the direction: when the API supplies `scene_class` and `scene_caption`, the frontend's own class is removed. | Temporary exception to VIS-D14 and §10 item 1 |
+| VIS-C14 | Planet image storage | **The two planet stills may be bundled with the frontend.** | Temporary, until M6. Then the still is the experience's one `POSTER` media row, with its class, alt text, credit and licence (R-3, O8). | Temporary exception to R-3, O8 and VIS-D19 |
+| VIS-C15 | Moving layers | **More than two layers may move in Release 1:** the sky's two star depths and its plate, leaning words, unfolding sections, the astronaut, and the planet's own movement. | Release 1 only, and only these. Reduced motion shows everything still, and "Pause motion" holds the observatory still. Anything new follows VIS-D12. | Exception to VIS-D12 and §6.3 |
+| VIS-C16 | Homepage movement before M7 | **The shared sky may move on the homepage** with the pointer and the scroll. | The homepage gets no scroll choreography of its own before M7: scroll travel and the pull-back stay in M7. No WebGL on the homepage. | Exception to VIS-C11, condition 1 |
+| VIS-C17 | Sound before M7, site-wide | **Sound is allowed on every page and may ship before M7.** This decides Q-C. | Off on every visit, started only by the visitor's own press, never remembered. No `AudioContext` and no audio request before that. The toggle is visible on every page. It is generated in the browser, so no audio file is in Git. The rest of §8 applies. | Completes §8 (Q-C); exception to VIS-D13's M7 timing |
+| VIS-C18 | Astronaut artwork | **The drawn astronaut is a placeholder** until the final artwork. | The final artwork stays in M7 (VIS-C11). Its provenance and licence are still an open decision. | Within VIS-C5 and VIS-C11 |
+| VIS-C19 | Size limits | **Limits for what the frontend ships:** 400 KB for all images together, 450 KB for the main script, 1,000 KB for the 3D scene. | Uncompressed file sizes, 1 KB = 1,000 bytes, as the production build reports them. The provisional targets of §12 stay. | Completes VIS-D20 and §12 |
+| VIS-C20 | "Artist's impression" | **The Planet Viewer is labelled ○ Artist's impression** while its surface is invented. | The neutral sphere of O4 keeps ◎ Illustrative visualization if it returns. | Applies O4 to an imagined appearance |
+| VIS-C21 | Sound credit | **"Sound design · Prabhat Gupta · MIT licence".** | The credit still says that the sound is not a recording from space. | Applies §11.3 |
+
+**Still open:** the rest of Q-U (further companion appearances and transitions), Q-F (hosting before M8), and how the Planet Viewer shows a real, unresolved world.
+
+**How VIS-C12 is kept (28 December 2026).** The frontend draws the invented planet, its still picture and its turning only for an experience whose `experienceType`, as the API sends it, is `SYNTHETIC_PLANET_VIEWER`. Every other type, `PLANET_VIEWER` included, gets the topic's still collection drawing, captioned "Illustration · Not a picture of …". Names and addresses are never consulted. The new value is used by test fixtures and the local demo only: the seed loader's approved vocabulary is still `PLANET_VIEWER` alone, so no bundle can load it. The mark belongs to the experience; no field says whether a *topic* is a real object.
+
+---
+
 ## 3. Experience architecture: five layers
 
 | Layer | What it is | Technology | Milestone |
@@ -234,6 +258,7 @@ The owner's execution brief of 15 December 2026 stated three decisions. Each is 
 ### 6.3 Parallax and the animation budget [Decided VIS-D12, K1]
 
 - **At most two independently animated layers at any moment.** Pointer, scroll, drift, intro and any loop all count toward the same total. Static layers may build depth.
+  - *(Exception, 28 December 2026, VIS-C15, §2.7.)* The layers of the Release 1 implementation that VIS-C15 names may move together. Every other layer follows this rule.
 - **Homepage hero:**
   - Pointer and scroll offsets are **summed onto the same two layers**: the astronaut, and the planet group (the small floating bodies moving as one group).
   - The headline, background plate and limb glow have no independent motion; they scroll with the page.
@@ -299,6 +324,7 @@ Loading progress reflects actual asset loading and byte sizes. A percentage or p
 
 - **Default:** off on every new visit. "Sound on" is kept **in memory only** for the current page session. Nothing is written to storage, so a reload or a new visit is silent.
 - **Where sound can play:** the observatory. Whether any sound plays on the homepage or in site navigation is open (Q-C); until that is decided, no sound is specified outside the observatory.
+  - *(Decided 28 December 2026, VIS-C17, §2.7: Q-C.)* Sound may play on every page, and may ship before M7. It stays off until the visitor turns it on.
 - **Consent:** explicit, through "Enter with sound" or the sound toggle. Before consent there are no audio requests and no `AudioContext`.
 - **Toggle:** persistent and visible on every surface where sound can play, for as long as it can play there (today, the observatory). It states its current setting in words, and it is a real button with keyboard operation and a visible focus ring. It also meets WCAG 1.4.2: any sound that plays for more than 3 seconds can be stopped.
 - **Ambience and cues** (the only sounds that may play without a separate action once sound is on):
@@ -370,10 +396,12 @@ Loading progress reflects actual asset loading and byte sizes. A percentage or p
 
      A model-produced image shows its class and the Model prediction chip. Neither replaces or implies the other, and neither changes the evidence label (§11.4, item 6 below).
    - The frontend never decides or infers a class. If one is missing, that is an error state, limited to the portal and observatory **[Proposed]**: the mark reads "Classification unavailable", the scene is not shown, and the Atlas page stays fully readable. The deployment order in §11.5 keeps every existing published experience out of this state.
+   - *(Temporary exception, 28 December 2026, VIS-C13, §2.7.)* Until the M6 migration, the class of the Planet Viewer and of the astronaut is written in the frontend.
 2. **Unresolved worlds:**
    - no surface textures, colours, oceans, clouds, atmospheres or day/night rotation unless established and sourced;
    - no assumed tidal locking;
    - orbital period is never presented as rotation (Visitor Plan H1, H5, T5).
+   - *(Exception, 28 December 2026, VIS-C12, §2.7.)* The synthetic mockup planet may have an invented surface and rotation. These rules are unchanged for every real object.
 3. **Positions and orbits** come only from stored values with source, epoch and uncertainty. Simplifications are stated on screen. A body with no data is not drawn.
 4. **No decorative numbers.** Every number shown is a stored value with a unit, a source, its uncertainty and a value kind. There are no cursor readouts or fake telemetry.
 5. **Credits for all media**, including textures, models, starfields and audio.
@@ -599,6 +627,7 @@ Where the audit in step 1 finds nothing to classify, steps 3 to 5 are unnecessar
 - `WebGLRenderer` (WebGL2) through M6. WebGPU is never assumed. No WebGL means the static fallback.
 - Draco, Meshopt or KTX2 only when measured asset sizes justify their decoder cost.
 - Large assets stay out of Git. Rich assets wait for an approved hosting decision, otherwise M8. M6 scenes should be procedural where possible, so they need no hosted assets.
+- *(Decided 28 December 2026, VIS-C19, §2.7.)* The frontend ships at most 400 KB of images, 450 KB of main script and 1,000 KB of 3D scene, uncompressed. The figures in the first item were measured in December 2026, before the visual implementation.
 
 **Provisional targets, to be measured [Provisional]:**
 
@@ -640,7 +669,7 @@ O1 to O6 were decided on 12 December 2026 (section 2.3), and O7 to O9 in the fin
 | --- | --- | --- |
 | Q-A | **Decorative elements under the composite rule.** Does a generic, decorative starfield or haze count as a visual component under O3? If it does, any scene containing one is at most `ILLUSTRATIVE_VISUALIZATION`. If it does not, the exemption and its limits must be defined. | M6, before classing the black-hole scene |
 | Q-B | How the "Hypothetical" qualifier is stored: a flag on experiences and media, or derived from the evidence label. Deriving it would tie the qualifier to the evidence label, two axes the honesty rules keep separate (a claim versus a picture). | M6 migration plan |
-| Q-C | **Sound scope.** Does sound play only inside the observatory, or also on the homepage or as site-wide navigation cues? If beyond the observatory, how those sounds are referenced, and where the toggle appears there (§8, §11.3). | M7 planning |
+| Q-C | **Sound scope.** *(Decided 28 December 2026, VIS-C17, §2.7: every page, off until the visitor turns it on. Kept here as asked.)* Does sound play only inside the observatory, or also on the homepage or as site-wide navigation cues? If beyond the observatory, how those sounds are referenced, and where the toggle appears there (§8, §11.3). | M7 planning |
 | Q-D | Which visual class a decorative video takes when it makes no claim about a real object, for example Visitor Plan H6 (a starfield with a dim red star). | When the asset is reviewed |
 | Q-E | M12: the class of ML masks and overlays, and a non-visual media type for telemetry series (§11.4). | M12 |
 | Q-F | Asset hosting before M8 (Visitor Plan U9). The default remains M8 S3/CloudFront. Posters are required from M6 (O8), so the question also covers where poster images are served before M8. | Before the M6 portal ships, and before substantial assets |

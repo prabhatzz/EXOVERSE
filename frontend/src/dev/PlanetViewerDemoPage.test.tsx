@@ -5,7 +5,6 @@ import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildRoutes } from "../app/router";
-import type { ExperienceDetail } from "../features/experience/types";
 import { hasWebGL2 } from "../features/experience/webgl";
 import { server } from "../test/msw/server";
 import { demoDetail } from "./demoExperience";
@@ -14,7 +13,7 @@ import { demoDetail } from "./demoExperience";
 // what the demo reuses, is the real one. (The viewer itself is covered by PlanetViewerScene.test.tsx.)
 vi.mock("../features/experience/webgl", () => ({ hasWebGL2: vi.fn() }));
 vi.mock("../features/experience/scene/PlanetViewerScene", () => ({
-  default: ({ experience }: { experience: ExperienceDetail }) => <p>Mocked scene: {experience.title}</p>,
+  default: () => <p>Mocked scene</p>,
 }));
 
 let apiCalls = 0;
@@ -39,8 +38,8 @@ it("is labelled as a synthetic demo and says it is not a scientific model", asyn
 
   expect(await screen.findByRole("heading", { level: 1, name: "Planet Viewer — Interactive Demo" })).toBeVisible();
   expect(screen.getByText("Demo · Synthetic")).toBeVisible();
-  expect(screen.getByText(/procedural demonstration sphere, not a scientifically accurate planetary model/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Launch experience" })).toBeVisible();
+  expect(screen.getByText(/procedural demonstration planet, not a scientifically accurate planetary model/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Enter observatory" })).toBeVisible();
 });
 
 it("labels its metadata synthetic, with no evidence classification at all", () => {
@@ -51,16 +50,15 @@ it("labels its metadata synthetic, with no evidence classification at all", () =
 
 it("launches the real launcher with the synthetic details, shows no evidence badge, and makes no API request", async () => {
   const { user, appClient } = openDemo();
-  await user.click(await screen.findByRole("button", { name: "Launch experience" }));
+  await user.click(await screen.findByRole("button", { name: "Enter observatory" }));
 
-  expect(await screen.findByText(`Mocked scene: ${demoDetail.title}`)).toBeVisible();
+  expect(await screen.findByText("Mocked scene")).toBeInTheDocument();
   expect(screen.queryByText(/Evidence:/)).not.toBeInTheDocument();
   for (const label of ["Observed", "Established", "Theoretical", "Hypothesis", "Speculative"]) {
     expect(screen.queryByText(label)).not.toBeInTheDocument();
   }
-  // The image-class caption still applies to the picture, and says it is illustrative.
-  expect(screen.getByText("Scientific visualization")).toBeVisible();
-  expect(screen.getByText(/Illustrative visualization\. Shape only/)).toBeVisible();
+  // The caption still applies to the picture, and says it is invented.
+  expect(screen.getByText("Artist’s impression.")).toBeVisible();
   expect(apiCalls).toBe(0);
   // The synthetic entry lives only in the demo's own client; the app's cache holds just the nav search's query.
   expect(appClient.getQueryCache().getAll().map(query => query.queryKey[0])).not.toContain("experience");
@@ -69,28 +67,28 @@ it("launches the real launcher with the synthetic details, shows no evidence bad
 it("still makes no request when Launch is pressed long after the page opened", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const { user } = openDemo();
-  const launch = await screen.findByRole("button", { name: "Launch experience" });
+  const launch = await screen.findByRole("button", { name: "Enter observatory" });
 
   vi.setSystemTime(Date.now() + 60 * 60 * 1000); // far beyond the launcher's 60 s staleness window
   await user.click(launch);
 
-  expect(await screen.findByText(`Mocked scene: ${demoDetail.title}`)).toBeVisible();
+  expect(await screen.findByText("Mocked scene")).toBeInTheDocument();
   expect(apiCalls).toBe(0);
 });
 
-it("closes back to the demo's Launch button, with focus on it, and can launch again", async () => {
+it("closes back to the demo's button, with focus on it, and can launch again", async () => {
   const { user } = openDemo();
-  await user.click(await screen.findByRole("button", { name: "Launch experience" }));
-  await screen.findByText(`Mocked scene: ${demoDetail.title}`);
+  await user.click(await screen.findByRole("button", { name: "Enter observatory" }));
+  await screen.findByText("Mocked scene");
 
   await user.click(screen.getByRole("button", { name: "Close" }));
 
-  const launch = screen.getByRole("button", { name: "Launch experience" });
+  const launch = await screen.findByRole("button", { name: "Enter observatory" });
   await waitFor(() => expect(launch).toHaveFocus());
   expect(screen.queryByText(/Mocked scene/)).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 1, name: "Planet Viewer — Interactive Demo" })).toBeVisible();
 
   await user.click(launch);
-  expect(await screen.findByText(`Mocked scene: ${demoDetail.title}`)).toBeVisible();
+  expect(await screen.findByText("Mocked scene")).toBeInTheDocument();
   expect(apiCalls).toBe(0);
 });

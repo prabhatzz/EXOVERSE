@@ -29,10 +29,27 @@ The foundation (`foundation.spec.ts`): what component tests cannot prove, becaus
 
 The topic page's 3D view (`experience.spec.ts`, F3.6):
 
-- Launch draws the scene in a real WebGL 2 context. Three.js, the scene chunk and the experience request
-  load only after Launch. The view controls work, and Close returns focus to Launch.
-- Without WebGL 2, and with reduced motion preferred, Launch shows the static illustration, and nothing of
-  the scene is requested.
+- The topic opens on its planet, a still picture. Entering draws the same planet in a real WebGL 2 context; Three.js,
+  the scene chunk and the experience request load only then. Drag, keys and Reset view work, no button turns or
+  zooms, and Escape leaves with the focus back on Enter observatory.
+- The entered planet has its own address: a refresh keeps it and Back leaves it.
+- Without WebGL 2, and with reduced motion preferred, the still picture stays, and nothing of the scene is requested.
+- A real world, TRAPPIST-1e, never gets the invented planet, although its fixture has a published `PLANET_VIEWER`: it
+  shows a drawing that says it is not a picture of it, and requests neither the poster nor the scene.
+
+The shared universe (`universe.spec.ts`):
+
+- One sky lies behind every page, without WebGL, and stays when the visitor goes on.
+- A word leans towards the pointer and goes back when it leaves.
+- The page scrolls as the wheel says, its parts unfold on the way, and none is left half shown.
+- With reduced motion preferred everything simply stands in its place.
+- There is no sound, nor anything that could make one, until it is asked for; it lasts the visit and no longer.
+- Entering in one column, the planet glides to its new place and never jumps.
+- On paper everything is there, dark on white.
+- When the window or a phone changes shape, the planet stays lit until its new surface is ready.
+- With the text at twice its size, a phone shows the whole header and no page scrolls sideways.
+- At that size every word of a page's title is whole at 320 pixels, and still larger than usual.
+- Close to the ground on phones and tablets, the instructions keep a contrast of at least 4.5:1.
 
 Headless Chromium provides WebGL 2 through SwiftShader, its software renderer, so these tests need no GPU.
 That was checked on Windows and in Playwright's Ubuntu 24.04 image.

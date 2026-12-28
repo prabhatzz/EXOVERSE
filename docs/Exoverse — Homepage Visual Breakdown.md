@@ -31,6 +31,15 @@ Definitions: Visual Requirements & Design Guide v2.0, sections 14.3, 14.5 and 16
 
 **Amendment, 20 December 2026 (restoration; no new decision).** The amendments dated 12, 14 and 15 December 2026 above, and the text they describe, were written on those dates and committed on 20 December 2026, together with the Visual and Interaction Specification, whose owner review is pending. Sections 3, 5.5 and 8 keep the 16 and 19 December 2026 annotations, which recorded the same decisions while that text was uncommitted. Nothing else changed.
 
+**Amendment, 28 December 2026 (owner decisions VIS-C15 to VIS-C18; specification §2.7).** For the Release 1 homepage:
+
+- **Movement:** the shared sky may move with the pointer and the scroll before M7. The homepage's own scroll choreography and the pull-back stay in M7 (sections 5.1 and 6).
+- **Animation budget:** the layers VIS-C15 names may move together in Release 1. Anything new follows the "at most two" rule (section 2).
+- **Sound:** optional sound may play here too, off until the visitor turns it on, with the visible toggle (section 9).
+- **Hero:** the drawn astronaut is a placeholder. The final artwork stays in M7 (section 3).
+
+The sections named are kept as written.
+
 ## 1. Design intent
 
 All four screenshots are used (you mentioned two; four came through). Each contributes one idea and leaves the rest.

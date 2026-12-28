@@ -1,69 +1,115 @@
-import { Canvas, useThree, type CanvasProps } from "@react-three/fiber";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Canvas, useFrame, useThree, type CanvasProps } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { ExperienceSceneProps } from "../types";
+import type { Group, Mesh, PerspectiveCamera } from "three";
+import type { ExperienceSceneProps, Stance } from "../types";
+import { Backdrop } from "./Backdrop";
 import { PlanetModel } from "./PlanetModel";
-import { createViewControls, FIELD_OF_VIEW, INITIAL_POSITION, ROTATE_ACTIONS, ZOOM_ACTIONS, type ViewAction } from "./viewControls";
+import { createView, FIELD_OF_VIEW, OPENING, placePlanet, type View } from "./viewControls";
 
-const CAMERA: CanvasProps["camera"] = { fov: FIELD_OF_VIEW, near: 0.1, far: 50, position: INITIAL_POSITION };
-// A single sphere does not need a laptop's discrete GPU (R3F asks for "high-performance" by default).
+const CAMERA: CanvasProps["camera"] = { fov: FIELD_OF_VIEW, near: 0.1, far: 100, position: OPENING.toArray() };
+// One planet does not need a laptop's discrete GPU (R3F asks for "high-performance" by default).
 const GL: CanvasProps["gl"] = { powerPreference: "default" };
 // Pixel ratio 1 to 2: sharp on high-density screens without drawing 9× the pixels on a 3× phone.
 const DPR: CanvasProps["dpr"] = [1, 2];
 
-/** Inside the Canvas: creates the camera controls, redraws when they move the camera, disposes of them on unmount. */
-function ViewRig({ onReady }: { onReady: (controls: OrbitControls | null) => void }) {
-  const camera = useThree(state => state.camera);
-  const element = useThree(state => state.gl.domElement);
+/** Inside the Canvas: stands the planet where the poster is, and moves the camera as the visitor asks. */
+function ViewRig({ poster, surface, still, viewRef, onStance, onDrawn, children }: {
+  poster: HTMLElement;
+  surface: HTMLElement;
+  still: boolean;
+  viewRef: RefObject<View | null>;
+  onStance: (stance: Stance) => void;
+  onDrawn: () => void;
+  children: ReactNode;
+}) {
+  const camera = useThree(state => state.camera) as PerspectiveCamera;
+  const canvas = useThree(state => state.gl.domElement);
   const invalidate = useThree(state => state.invalidate);
+  const size = useThree(state => state.size);
+  const marker = useRef<Mesh>(null), planet = useRef<Group>(null), drawn = useRef(false);
+
+  useLayoutEffect(() => {
+    const stage = canvas.getBoundingClientRect(), disc = poster.getBoundingClientRect();
+    placePlanet(camera, {
+      width: size.width, height: size.height, radius: disc.width / 2,
+      x: disc.left - stage.left + disc.width / 2, y: disc.top - stage.top + disc.height / 2,
+    });
+    invalidate();
+  }, [camera, canvas, poster, size, invalidate]);
 
   useEffect(() => {
-    const controls = createViewControls(camera, element);
-    // frameloop="demand" draws only when asked; each camera change asks for exactly one frame.
-    const redraw = () => invalidate();
-    controls.addEventListener("change", redraw);
-    redraw();
-    onReady(controls);
+    const view = createView(camera, canvas, surface, { redraw: () => invalidate(), onStance });
+    viewRef.current = view;
+    invalidate();
     return () => {
-      onReady(null);
-      controls.removeEventListener("change", redraw);
-      controls.dispose(); // removes its pointer and wheel listeners and its document key listener
+      viewRef.current = null;
+      view.dispose(); // removes every listener it added
+      onStance("home");
     };
-  }, [camera, element, invalidate, onReady]);
-  return null;
+  }, [camera, canvas, surface, invalidate, viewRef, onStance]);
+
+  // frameloop="demand" draws only when asked: each frame asks for the next while something still moves.
+  useEffect(() => { invalidate(); }, [still, invalidate]);
+  useFrame((_, seconds) => {
+    const view = viewRef.current;
+    if (!view) return;
+    if (!drawn.current) {
+      drawn.current = true;
+      requestAnimationFrame(onDrawn); // this runs just before the first frame is drawn
+    }
+    if (view.advance(seconds, still)) invalidate();
+    if (planet.current) planet.current.rotation.y = view.turned;
+    if (!marker.current) return;
+    marker.current.visible = view.pointed !== null;
+    if (view.pointed) {
+      marker.current.position.copy(view.pointed).multiplyScalar(1.004);
+      marker.current.lookAt(view.pointed.clone().multiplyScalar(2));
+    }
+  });
+
+  return <>
+    <group ref={planet}>{children}</group>
+    {/* Follows the pointer over the planet: the spot a click will bring to the front. */}
+    <mesh ref={marker} visible={false}>
+      <ringGeometry args={[0.032, 0.035, 48]} />
+      <meshBasicMaterial color="#70d6e8" transparent opacity={0.9} depthWrite={false} />
+    </mesh>
+  </>;
 }
 
-function ViewControls({ controls }: { controls: OrbitControls }) {
-  const hintId = useId();
-  const button = ({ label, symbol, run }: ViewAction) =>
-    <button key={label} type="button" title={label} onClick={() => run(controls)}
-      className="grid size-11 place-items-center rounded border border-dim/60 text-lg leading-none hover:border-ice hover:text-ice">
-      <span aria-hidden="true">{symbol}</span><span className="sr-only">{label}</span>
-    </button>;
-
-  return <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-    <p id={hintId} className="text-sm text-mist">Drag to rotate · scroll or pinch to zoom</p>
-    {/* 326px wide in one row; below that (viewports under 358px) the zoom group wraps to a second row. */}
-    <div role="group" aria-label="View controls" aria-describedby={hintId} className="flex flex-wrap gap-2">
-      <div className="flex gap-0.5">{ROTATE_ACTIONS.map(button)}</div>
-      <div className="flex gap-0.5">{ZOOM_ACTIONS.map(button)}</div>
-    </div>
-  </div>;
+/** True while any of the canvas is on screen; nothing is drawn otherwise. */
+function useOnScreen(target: HTMLElement) {
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    if (typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver(entries => setOnScreen(entries.at(-1)!.isIntersecting));
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [target]);
+  return onScreen;
 }
 
 /**
- * The lazily loaded scene chunk: the only module that imports Three.js and React Three Fiber, so they
- * stay out of the main bundle. An illustrative sphere the visitor turns and zooms with the pointer or
- * with seven buttons rendered into the launcher's reserved row below the frame.
+ * The lazily loaded scene chunk: the only module that imports Three.js and React Three Fiber, so they stay
+ * out of the main bundle. It draws over the whole stage, on a transparent canvas that takes no input itself.
  */
-export default function PlanetViewerScene({ experience, controlsSlot, onContextLost }: ExperienceSceneProps) {
+export default function PlanetViewerScene({ poster, surface, controlsSlot, onReady, onStance, onContextLost }: ExperienceSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [controls, setControls] = useState<OrbitControls | null>(null);
-  const descriptionId = useId();
+  const view = useRef<View>(null);
+  const [paused, setPaused] = useState(false);
+  const [away, setAway] = useState(false);
+  const [prepared, setPrepared] = useState(false);
+  const onScreen = useOnScreen(surface);
+  const stood = useCallback((stance: Stance) => {
+    setAway(stance !== "home");
+    onStance(stance);
+  }, [onStance]);
+  const prepare = useCallback(() => setPrepared(true), []);
+  const drawing = prepared && onScreen; // until the planet is prepared the poster hides the canvas
 
   // A lost context arrives as a DOM event, outside rendering, so it is reported to the launcher, which
-  // switches to an explicit fallback state. A layout effect in this parent of <Canvas> is removed before
+  // goes back to the poster and says so. A layout effect in this parent of <Canvas> is removed before
   // R3F starts its teardown, which forces a context loss of its own when the scene closes.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -74,17 +120,23 @@ export default function PlanetViewerScene({ experience, controlsSlot, onContextL
   }, [onContextLost]);
 
   return <>
-    <div className="h-full bg-[radial-gradient(circle_at_50%_45%,var(--color-surface-raised),var(--color-void)_75%)]">
-      {/* R3F sizes the canvas to this box and updates the camera's aspect ratio when it resizes. */}
-      <Canvas ref={canvasRef} role="img"
-        aria-label={`Interactive 3D view for ${experience.title}: a plain sphere with a latitude and longitude grid. Turn and zoom it with the view controls below the frame.`}
-        aria-describedby={experience.description ? descriptionId : undefined}
-        frameloop="demand" dpr={DPR} flat camera={CAMERA} gl={GL}>
-        <ViewRig onReady={setControls} />
-        <PlanetModel />
-      </Canvas>
-      {experience.description && <p id={descriptionId} className="sr-only">{experience.description}</p>}
-    </div>
-    {controlsSlot && controls && createPortal(<ViewControls controls={controls} />, controlsSlot)}
+    {/* Hidden from assistive technology: `surface`, which takes the focus and the keys, is named and described. */}
+    <Canvas ref={canvasRef} aria-hidden="true" style={{ pointerEvents: "none" }}
+      frameloop={drawing ? "demand" : "never"} dpr={DPR} camera={CAMERA} gl={GL}>
+      <Backdrop />
+      <ViewRig poster={poster} surface={surface} still={paused || !drawing} viewRef={view} onStance={stood} onDrawn={onReady}>
+        <PlanetModel onPrepared={prepare} />
+      </ViewRig>
+    </Canvas>
+    {controlsSlot && createPortal(<>
+      {/* Only once there is something to reset. Focus goes back to the planet, because the button then goes. */}
+      {away && <button type="button" className="text-action cursor-pointer" onClick={() => {
+        surface.focus({ preventScroll: true });
+        view.current?.reset();
+      }}>Reset view</button>}
+      <button type="button" className="text-action cursor-pointer" onClick={() => setPaused(!paused)}>
+        {paused ? "Resume motion" : "Pause motion"}
+      </button>
+    </>, controlsSlot)}
   </>;
 }

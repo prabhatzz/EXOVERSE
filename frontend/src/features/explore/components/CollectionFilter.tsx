@@ -12,10 +12,10 @@ import { exploreHref } from "../url";
 export function FilterLink({ to, current, disabled = false, children }: { to: string; current: boolean; disabled?: boolean; children: ReactNode }) {
   if (disabled) {
     return <a role="link" aria-disabled="true"
-      className="inline-flex min-h-11 cursor-not-allowed items-center rounded border border-dim/20 px-3 text-dim">{children}</a>;
+      className="caption inline-flex min-h-11 cursor-not-allowed items-center rounded-xs border border-line px-4 text-dim">{children}</a>;
   }
   return <Link to={to} aria-current={current ? "true" : undefined}
-    className={`inline-flex min-h-11 items-center rounded border px-3 ${current ? "border-ice text-starlight" : "border-dim/40 text-mist hover:text-starlight"}`}>
+    className={`caption inline-flex min-h-11 items-center rounded-xs border px-4 ${current ? "border-ice text-starlight" : "border-line-mid text-mist hover:border-ice/60 hover:text-starlight"}`}>
     {children}
   </Link>;
 }
@@ -32,7 +32,7 @@ export function CollectionFilter({ active, evidence, disabled = false }: { activ
   const categories = useCategories();
   const withTopics = categories.data?.items.filter(category => category.publishedTopicCount > 0) ?? [];
   const showCounts = evidence === null;
-  return <nav aria-label="Collections" className="mt-6">
+  return <nav aria-label="Collections" className="mt-4">
     <ul className="flex flex-wrap gap-2">
       <li><FilterLink to={exploreHref({ category: null, evidence, page: 1 })} current={active === null} disabled={disabled}>All</FilterLink></li>
       {withTopics.map(category => <li key={category.slug}>
@@ -40,14 +40,14 @@ export function CollectionFilter({ active, evidence, disabled = false }: { activ
           {category.name}
           {showCounts && <>
             <span className="sr-only">, {publishedTopicsLabel(category.publishedTopicCount)}</span>
-            <span aria-hidden="true" className="ml-2 font-mono text-sm text-dim">{category.publishedTopicCount}</span>
+            <span aria-hidden="true" className="ml-2 text-dim">{category.publishedTopicCount}</span>
           </>}
         </FilterLink>
       </li>)}
     </ul>
     {categories.isError && <div role="alert" className="mt-2 text-sm">
       <p>The collections couldn’t be loaded.</p>
-      <button className="min-h-11 text-ice underline" onClick={() => void categories.refetch()}>Try again</button>
+      <button type="button" className="text-action" onClick={() => void categories.refetch()}>Try again</button>
     </div>}
   </nav>;
 }
