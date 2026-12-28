@@ -262,7 +262,8 @@ for (const { name, scale, from, to } of [
       watched.watch = () => requestAnimationFrame(() => { shown.port2.postMessage(null); watched.watch(); });
     });
     await enter(page);
-    await expect(page.locator(".world-poster")).toHaveCSS("opacity", "0"); // the picture has made way for the scene
+    // The picture has made way for the scene. A slow machine without a graphics card may show no frame for seconds first.
+    await expect(page.locator(".world-poster")).toHaveCSS("opacity", "0", { timeout: 30_000 });
     const { before, first } = await page.evaluate(() => {
       const { look, surfaces, watch } = window as unknown as Watched;
       watch();

@@ -71,12 +71,11 @@ it("draws the whole surface a little in each frame, and makes the mipmaps once",
 
 it("stops when the visitor leaves before it is done, and keeps nothing on the GPU", async () => {
   const { renderer, drawn, targets, freed } = fakeRenderer(), leaving = new AbortController();
-  const drawing = drawSurface(renderer, 4096, leaving.signal);
-  await vi.waitFor(() => expect(drawn.length).toBeGreaterThan(2));
-  leaving.abort();
-  const done = drawn.length;
-  expect(await drawing).toBeNull();
-  expect(drawn.length).toBeLessThanOrEqual(done + 1);
+  // Leaves as the third strip is drawn, not when a timer next looks: the whole surface may be done by then.
+  const render = renderer.render.bind(renderer);
+  renderer.render = (scene, camera) => { render(scene, camera); if (drawn.length === 3) leaving.abort(); };
+  expect(await drawSurface(renderer, 4096, leaving.signal)).toBeNull();
+  expect(drawn).toHaveLength(3);
   expect(freed).toEqual(targets);
 });
 

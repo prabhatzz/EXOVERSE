@@ -203,7 +203,8 @@ test("a real world, TRAPPIST-1e, never gets the invented planet: a still drawing
   const scripts = watchScripts(page);
   const experienceRequests = watchExperienceRequests(page);
   const pictures: string[] = [];
-  page.on("request", (request) => { if (request.url().includes("imagined-world")) pictures.push(request.url()); });
+  // Scripts aside: the development server also sends each picture's address, as a small script with its name.
+  page.on("request", (request) => { if (request.resourceType() !== "script" && request.url().includes("imagined-world")) pictures.push(request.url()); });
 
   for (const path of ["/topic/trappist-1e", "/topic/trappist-1e?view=observatory"]) {
     const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/topics/trappist-1e");
