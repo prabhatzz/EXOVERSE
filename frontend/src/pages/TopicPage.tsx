@@ -18,7 +18,7 @@ export function TopicPage() {
     <title>Loading topic — Exoverse</title>
     <p className="caption text-mist">Loading topic…</p>
     <div aria-hidden="true" className="mt-10 max-w-[35rem] space-y-6 motion-safe:animate-pulse">
-      <div className="h-20 w-full bg-surface-raised" /><div className="h-8 w-40 bg-surface" />
+      <div className="h-20 w-full bg-surface-raised" /><div className="h-8 w-40 max-w-full bg-surface" />
       <div className="h-28 bg-surface" />
     </div>
   </div>;

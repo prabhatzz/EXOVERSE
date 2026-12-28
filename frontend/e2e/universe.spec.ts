@@ -295,6 +295,23 @@ test("with the text at twice its size, a phone still shows the whole header and 
   }
 });
 
+test("with the text at twice its size, what stands in for a page while it loads fits the narrowest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.route("**/api/v1/**", () => {}); // no answer comes: the page goes on loading
+  for (const path of ["/", "/explore", TOPIC]) {
+    await page.goto(path);
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    const placeholders = page.locator("[class*='animate-pulse']");
+    await expect(placeholders.first(), path).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+    const outside = await placeholders.locator("*").evaluateAll((parts) => parts.filter((part) => {
+      const around = part.parentElement!;
+      return part.getBoundingClientRect().right > around.getBoundingClientRect().right - parseFloat(getComputedStyle(around).paddingRight) + 0.5;
+    }).length);
+    expect(outside, `${path}: placeholders that stick out of what holds them`).toBe(0);
+  }
+});
+
 test("with the text at twice its size, every word of a page's title is whole, even on the narrowest phone", async ({ page }) => {
   for (const [width, path] of [[320, "/"], [360, "/"], [390, "/"], [320, "/explore"], [320, TOPIC], [320, "/topic/trappist-1e"], [320, "/nowhere"]] as const) {
     await page.setViewportSize({ width, height: 844 });
