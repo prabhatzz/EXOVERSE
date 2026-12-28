@@ -22,18 +22,21 @@ function makeDemoClient(): QueryClient {
  */
 export function PlanetViewerDemoPage() {
   const [client] = useState(makeDemoClient);
-  return <section className="space-y-4">
-    <h1 className="text-3xl font-semibold">Planet Viewer — Interactive Demo</h1>
-    <p className="inline-block rounded border border-ice px-2 py-1 font-mono text-sm uppercase tracking-widest text-ice">
-      Demo · Synthetic
-    </p>
-    <p className="max-w-prose text-mist">
-      A procedural demonstration sphere, not a scientifically accurate planetary model. It is not TRAPPIST-1e or
-      any other real world, and none of this comes from the Exoverse database. It exists only so the interactive
-      viewer can be tried locally.
-    </p>
+  return <div>
     <QueryClientProvider client={client}>
-      <ExperienceLauncher experience={demoSummary} showEvidence={false} />
+      <ExperienceLauncher experience={demoSummary} showEvidence={false}>
+        <div className="relative z-10 space-y-4 pt-6 plate:max-w-[44%]">
+          <h1 className="display-section">Planet Viewer — Interactive Demo</h1>
+          <p className="chip border-ice text-ice">
+            Demo · Synthetic
+          </p>
+          <p className="max-w-prose text-mist">
+            A procedural demonstration planet, not a scientifically accurate planetary model. It is not TRAPPIST-1e or
+            any other real world, and none of this comes from the Exoverse database. It exists only so the interactive
+            view can be tried locally.
+          </p>
+        </div>
+      </ExperienceLauncher>
     </QueryClientProvider>
-  </section>;
+  </div>;
 }

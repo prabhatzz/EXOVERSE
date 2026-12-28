@@ -1,0 +1,200 @@
+/* The universe every page stands in: its sky, its glass, how it answers the pointer and how it unfolds with
+   scrolling. See src/components/universe/README.md.
+
+   Movement rules, for everything here: only two layers ever move with the pointer or the page, `far` and `near`
+   (VIS-D12); only transform, translate, scale and opacity are animated; nothing loops; and all movement lives
+   inside `prefers-reduced-motion: no-preference`, so that without it every element simply stands in its place. */
+
+:root {
+  --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Text stands on the open sky, so it carries a little darkness of its own: a star behind a letter never blurs it. */
+.universe { text-shadow: 0 0 0.2em rgb(5 8 18 / 0.8), 0 0 0.45em var(--color-void), 0 0 0.9em var(--color-void); }
+
+/* ---- the sky -------------------------------------------------------------------------------------- */
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--color-void);
+  pointer-events: none;
+}
+.sky > * { position: absolute; }
+/* Larger than the window by as much as it may travel. */
+.sky-plate { inset: -10%; width: 120%; height: 120%; max-width: none; object-fit: cover; }
+.sky-stars { inset: 0; }
+.sky-stars > div { position: absolute; inset: -4rem; transform-origin: 54% 42%; }
+.sky-far > div { background: url("../components/universe/assets/stars-far.svg"); opacity: 0.8; }
+.sky-near > div { background: url("../components/universe/assets/stars-near.svg") 30% 20%; }
+
+/* Each page has its own part of the sky. */
+.sky[data-region="threshold"] .sky-plate { translate: 0 2%; }
+.sky[data-region="atlas"] .sky-plate { translate: -6% -4%; }
+.sky[data-region="world"] .sky-plate { translate: 3% 4%; }
+.sky[data-region="elsewhere"] .sky-plate { translate: 6% -5%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky-plate { transition: translate 1.6s var(--ease-travel), scale 1.6s var(--ease-arrive); }
+  [data-depth] { transition: translate 900ms var(--ease-arrive); }
+  .sky-stars { transition: translate 900ms var(--ease-arrive), opacity 500ms 200ms; }
+  /* Going in, the whole sky comes a little closer, as the planet does. */
+  .universe:has(.world-stage[data-open]) .sky-plate { scale: 1.07; }
+  /* Reading on is flying on: the near stars pass sooner than the far ones. The browser ties this to its own
+     scrolling, so there is no listener and nothing to take the wheel away from. */
+  @supports (animation-timeline: scroll()) {
+    .sky-stars > div { animation: fly linear both; animation-timeline: scroll(root); }
+    .sky-far > div { --flight: 1.14; --climb: -1.5rem; }
+    .sky-near > div { --flight: 1.7; --climb: -3.5rem; }
+  }
+}
+@keyframes fly { to { transform: translateY(var(--climb)) scale(var(--flight)); } }
+/* A live planet has its own stars, which turn with it: they take over from the page's. */
+.universe:has(.world-stage[data-live]) .sky-stars { opacity: 0; }
+
+/* ---- answering the pointer -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-lean] {
+    translate: calc(var(--lean-x, 0) * var(--reach, 3px)) calc(var(--lean-y, 0) * var(--reach, 3px));
+    transition: translate 400ms var(--ease-arrive), scale 150ms var(--ease-arrive), rotate 400ms var(--ease-arrive), transform 400ms var(--ease-arrive),
+      border-color 150ms, color 150ms, background-color 150ms, text-shadow 400ms;
+  }
+  /* A word also turns to face the pointer, and catches light on the side it comes from. */
+  .word {
+    --reach: 5px;
+    transform: perspective(700px) rotateY(calc(var(--lean-x, 0) * 9deg)) rotateX(calc(var(--lean-y, 0) * -7deg));
+  }
+  .word:hover { text-shadow: calc(var(--lean-x, 0) * 0.12em) calc(var(--lean-y, 0) * 0.08em) 0.5em rgb(112 214 232 / 0.5); }
+}
+.word { display: inline-block; max-width: 100%; }
+
+/* ---- liquid glass ----------------------------------------------------------------------------------- */
+
+@layer components {
+  /* A pane: dark enough for text over the brightest ground (backdrop brightness and tint together), a rim that is
+     lit from above, and a soft light that follows the pointer when the pane also has data-lean. */
+  .glass {
+    --pane: rgb(7 11 20 / 0.5);
+    position: relative;
+    isolation: isolate;
+    border-radius: 1.25rem;
+    background: linear-gradient(165deg, rgb(214 232 255 / 0.13), rgb(214 232 255 / 0.03) 38%, rgb(214 232 255 / 0.06)), var(--pane);
+    backdrop-filter: blur(16px) saturate(1.5) brightness(0.68);
+    box-shadow: inset 0 0 1.75rem rgb(176 212 255 / 0.05), 0 1.5rem 3.5rem -1.75rem rgb(0 0 0 / 0.8);
+  }
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(170deg, rgb(235 245 255 / 0.62), rgb(190 215 240 / 0.14) 30%, rgb(190 215 240 / 0.08) 65%, rgb(200 230 250 / 0.34));
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  .glass[data-lean]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(14rem circle at var(--lit-x, 50%) var(--lit-y, 0%), rgb(190 225 255 / 0.16), transparent 70%);
+    opacity: 0;
+    transition: opacity 250ms;
+    pointer-events: none;
+  }
+  .glass[data-lean]:is(:hover, :focus-visible)::after { opacity: 1; }
+
+  .glass-button {
+    display: inline-flex;
+    min-height: 3rem;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    border-radius: 999px;
+    padding-inline: 1.6rem;
+    font-size: 0.9375rem;
+    color: var(--color-starlight);
+  }
+  /* The one main action of a view: glass with the light behind it. */
+  .glass-button-lit {
+    --pane: rgb(38 92 112 / 0.52);
+    font-weight: 500;
+    box-shadow: inset 0 1px 0.75rem rgb(200 240 250 / 0.32), inset 0 -0.6rem 1.2rem rgb(112 214 232 / 0.2), 0 0 2.25rem -0.4rem rgb(112 214 232 / 0.5);
+  }
+  @media (prefers-reduced-motion: no-preference) { .glass-button:active { scale: 0.965; transition-duration: 90ms; } }
+
+  /* Without see-through surfaces, by choice or by browser, a pane is simply a dark one. */
+  @media (prefers-reduced-transparency: reduce) { .glass { --pane: var(--color-surface); backdrop-filter: none; } }
+  @supports not (backdrop-filter: blur(1px)) { .glass { --pane: rgb(9 14 25 / 0.93); } }
+  @media (forced-colors: active) { .glass { border: 1px solid; } }
+}
+
+/* The line a volume moves along. */
+.volume { width: 5.5rem; height: 2.75rem; cursor: pointer; accent-color: var(--color-ice); }
+
+/* ---- unfolding with the page --------------------------------------------------------------------------- */
+
+/* Each child comes up out of the distance as it enters the window, and is wholly there before it is wholly in it.
+   Tied to scrolling, it goes at the reader's own pace and runs backwards as readily. Browsers without
+   scroll-driven animation, reduced motion, and paper, just show everything. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .unfolds > :not(.unfolds, .companion, .plate-tag) {
+      animation: unfold linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(100%, 16rem);
+    }
+  }
+}
+@keyframes unfold { from { opacity: 0; transform: translateY(3.5rem) scale(0.965); } }
+/* Something that answers a click: it comes forward into the place where it was asked for. */
+@media (prefers-reduced-motion: no-preference) {
+  .comes-forward { animation: come-forward 380ms var(--ease-arrive) backwards; }
+}
+@keyframes come-forward { from { opacity: 0; transform: translateY(0.75rem) scale(0.985); } }
+
+/* ---- the companion ---------------------------------------------------------------------------------------- */
+
+.companion { position: absolute; pointer-events: none; }
+/* Beside a planet, half in its shadow; `world-disc` is the planet's own box, so every mark is measured from it. */
+.companion[data-place="world"] { left: 95%; bottom: -11.5%; width: 14%; }
+/* Past the end of a topic, over the way on to the next one. */
+.companion[data-place="onward"] { right: 6%; bottom: calc(100% - 1.25rem); width: 5rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .companion { transition: translate 1.5s var(--ease-travel), opacity 500ms; animation: arrive-across 1.8s var(--ease-arrive) backwards; }
+  .companion-rise { transition: translate 1.5s var(--ease-arrive), scale 1.5s var(--ease-travel); animation: arrive-up 1.8s var(--ease-travel) backwards; }
+  /* The visitor goes in: it goes ahead of them, along the limb and away, and leaves the planet free. */
+  .world-stage[data-open] .companion { translate: -190%; transition: translate 1s var(--ease-travel), opacity 300ms 600ms; }
+  .world-stage[data-open] .companion-rise { translate: 0 -62%; scale: 0.34; transition-duration: 1s; }
+}
+@keyframes arrive-across { from { translate: 90% 0; opacity: 0; } }
+@keyframes arrive-up { from { translate: 0 45%; } }
+.world-stage[data-open] .companion { opacity: 0; }
+@media (width < 56.25rem) { .companion { display: none; } }
+
+/* ---- on paper --------------------------------------------------------------------------------------------- */
+
+/* A page is printed for its words and numbers. They are dark on white, whatever the screen was showing: nothing
+   waits to be scrolled to, and what had stepped back for the planet returns. */
+@media print {
+  .universe { color: #000; text-shadow: none; --color-starlight: #000; --color-mist: #333; --color-dim: #444; --color-ice: #14505c; --color-line: #999; --color-line-mid: #888; --color-line-strong: #666; }
+  .universe *, .universe *::before, .universe *::after { animation: none !important; transition: none !important; text-shadow: none !important; }
+  .sky, .companion, .world-stage canvas, .world-shade, .world-legend, .world-orbit, .world-arc { display: none !important; }
+  /* White also for a reader who prints the backgrounds. */
+  :root body { background: #fff; }
+  .glass, .glass-button { background: none; backdrop-filter: none; box-shadow: none; }
+  .glass::before, .glass::after { display: none; content: none; }
+  /* The table scrolls in its own frame on a narrow screen. Paper cannot scroll: every column has to fit, the
+     sources above all. */
+  .glass:has(table), .glass > :has(> table) { overflow: visible; }
+  table { min-width: 0; font-size: 0.6875rem; }
+  table :is(th, td) { padding: 0.4rem 0.35rem; overflow-wrap: anywhere; white-space: normal; }
+}

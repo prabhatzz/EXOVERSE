@@ -15,9 +15,14 @@ import { runSql } from "./db";
  * one HYPOTHESIS "outlier" in the connections collection that the collection filter must remove. Their
  * names and hooks follow the same rule as above.
  *
- * Experience journey: one published PLANET_VIEWER experience (the only approved type) on the synthetic
- * World. Its title and description say it is a fixture; the viewer itself shows a plain sphere and uses
- * no data from the row.
+ * Experience journey: one published SYNTHETIC_PLANET_VIEWER experience on the synthetic World. That type is the
+ * mark that lets the frontend draw its invented planet; the seed loader refuses it, so no approved bundle can
+ * carry it. Its title and description say it is a fixture, and the viewer uses no data from the row.
+ *
+ * Real-world journey: a topic named TRAPPIST-1e with a published PLANET_VIEWER experience, the only approved type,
+ * to prove that a real world never gets the invented planet. It is a name and an address and nothing else: no
+ * measurement, source or claim. It sits in the connections collection, and its texts avoid the words the other
+ * journeys search for.
  *
  * Measurements journey: two properties on World, whose names say they are fixtures. One has a published primary
  * value, a published alternate and a DRAFT value; the other a text value. The numbers are made up, in a made-up
@@ -66,6 +71,9 @@ setup("load the synthetic journey fixture", () => {
     INSERT INTO topic (slug, name, category_id, short_description, evidence_label, publication_status)
       SELECT 'e2e-evidence-outlier', 'Evidence Fixture Outlier', id,
              'A fixture topic for the evidence filter journey; not real content.', 'HYPOTHESIS', 'PUBLISHED'
+      FROM category WHERE slug = 'e2e-connections-collection';
+    INSERT INTO topic (slug, name, category_id, short_description, evidence_label, publication_status)
+      SELECT 'trappist-1e', 'TRAPPIST-1e', id, 'A placeholder row for the browser tests; not real content.', 'OBSERVED', 'PUBLISHED'
       FROM category WHERE slug = 'e2e-connections-collection';
     INSERT INTO source (reference_label, title, source_type, url, verification_status) VALUES
       ('Synthetic E2E source', 'Synthetic source for the end-to-end test', 'DATASET', 'https://example.invalid/e2e-source', 'VERIFIED');
@@ -123,10 +131,13 @@ setup("load the synthetic journey fixture", () => {
       JOIN property_definition p ON p.property_key = m.property_key
       JOIN source s ON s.url = 'https://example.invalid/e2e-source';
     INSERT INTO experience (slug, title, experience_type, evidence_label, description, publication_status) VALUES
-      ('e2e-synthetic-planet-viewer', 'Synthetic E2E Planet Viewer', 'PLANET_VIEWER', 'THEORETICAL',
-       'A synthetic experience for the end-to-end test; not real content.', 'PUBLISHED');
+      ('e2e-synthetic-planet-viewer', 'Synthetic E2E Planet Viewer', 'SYNTHETIC_PLANET_VIEWER', 'THEORETICAL',
+       'A synthetic experience for the end-to-end test; not real content.', 'PUBLISHED'),
+      ('e2e-real-world-planet-viewer', 'Placeholder Planet Viewer', 'PLANET_VIEWER', 'THEORETICAL',
+       'A placeholder experience for the browser tests; not real content.', 'PUBLISHED');
     INSERT INTO experience_topic (experience_id, topic_id)
       SELECT e.id, t.id FROM experience e, topic t
-      WHERE e.slug = 'e2e-synthetic-planet-viewer' AND t.slug = 'e2e-synthetic-world';
+      WHERE (e.slug = 'e2e-synthetic-planet-viewer' AND t.slug = 'e2e-synthetic-world')
+         OR (e.slug = 'e2e-real-world-planet-viewer' AND t.slug = 'trappist-1e');
   `);
 });

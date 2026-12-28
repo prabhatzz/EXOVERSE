@@ -62,7 +62,7 @@ it("lists all published topics, asking for the first page of 20 with no collecti
   topics(() => pageOf(worlds("Synthetic", 2)));
   open("/explore");
 
-  const heading = screen.getByRole("heading", { level: 1, name: "Explore" });
+  const heading = screen.getByRole("heading", { level: 1, name: "Explore the universe." });
   expect(heading).toHaveFocus();
   expect(await screen.findByRole("link", { name: "Synthetic 1" })).toBeVisible();
   expect(cardNames()).toEqual(["Synthetic 1", "Synthetic 2"]);
@@ -90,6 +90,38 @@ it("shows each topic's link, collection and hook, with its evidence label and re
   expect(within(settled!).queryByText("Under investigation")).not.toBeInTheDocument();
 });
 
+it("opens with a plate for every collection, in the server's order, linking those that have published topics", async () => {
+  topics(() => pageOf(worlds("Synthetic", 1)));
+  open("/explore");
+
+  const plates = screen.getByRole("navigation", { name: "Collections" });
+  expect(await within(plates).findByRole("link", { name: "Synthetic First, 45 published topics" })).toHaveAttribute("href", "/explore?category=syn-first");
+  expect(within(plates).getAllByRole("heading").map(heading => heading.textContent))
+    .toEqual(["Synthetic First, 45 published topics", "Synthetic Single, 1 published topic", "Synthetic Empty"]);
+  expect(within(plates).getAllByRole("link")).toHaveLength(2);
+  expect(within(plates).getByText("No published topics yet")).toBeVisible();
+  expect(screen.getByText("Explore · 3 collections")).toBeVisible();
+  await screen.findByRole("link", { name: "Synthetic 1" });
+});
+
+it("says that the collection drawings are illustrations, and gives them no visual class of its own", async () => {
+  topics(() => pageOf([]));
+  open("/explore");
+  await screen.findByRole("link", { name: "Synthetic First, 45 published topics" });
+  expect(screen.getByText(/The drawings are illustrations made for Exoverse\. They are not observations/)).toBeVisible();
+  expect(within(screen.getByRole("navigation", { name: "Collections" })).queryByText(/observed|impression|visualization/i)).not.toBeInTheDocument();
+});
+
+it("replaces the plates with the filter row once anything is chosen", async () => {
+  topics(() => pageOf(worlds("Synthetic", 1)));
+  const user = open("/explore");
+  await screen.findByRole("link", { name: "Synthetic First, 45 published topics" });
+  expect(within(screen.getByRole("navigation", { name: "Collections" })).queryByRole("link", { name: "All" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Synthetic First, 45 published topics" }));
+  expect(within(screen.getByRole("navigation", { name: "Collections" })).getByRole("link", { name: "All" })).toHaveAttribute("href", "/explore");
+  expect(screen.queryByText("No published topics yet")).not.toBeInTheDocument();
+});
+
 it("offers All and each collection that has published topics as filters, marking the current one", async () => {
   topics(() => pageOf(worlds("First", 2), 0, 2));
   open("/explore?category=syn-first");
@@ -105,7 +137,8 @@ it("offers All and each collection that has published topics as filters, marking
   expect(single).not.toHaveAttribute("aria-current");
   expect(within(filters).queryByRole("link", { name: /Synthetic Empty/ })).not.toBeInTheDocument();
 
-  expect(await screen.findByText("Collection: Synthetic First")).toBeVisible();
+  expect(await screen.findByRole("heading", { level: 1, name: "Synthetic First" })).toHaveFocus();
+  expect(screen.getByText("Collection 01")).toBeVisible();
   expect(document.title).toBe("Synthetic First — Explore — Exoverse");
   expect(requests.map(params)).toEqual([{ category: "syn-first", page: "0", size: "20" }]);
 });
@@ -120,7 +153,7 @@ it("loads another collection when its filter is chosen, never showing the previo
   expect(mainStatus()).toHaveTextContent("Loading topics…");
   expect(screen.queryByRole("link", { name: "All 1" })).not.toBeInTheDocument();
   expect(await screen.findByRole("link", { name: "Single 1" })).toBeVisible();
-  expect(screen.getByRole("heading", { level: 1, name: "Explore" })).toHaveFocus();
+  expect(screen.getByRole("heading", { level: 1, name: "Synthetic Single" })).toHaveFocus();
   expect(requests.map(params).at(-1)).toEqual({ category: "syn-single", page: "0", size: "20" });
 });
 
@@ -147,7 +180,7 @@ it("pages with Previous and Next links, keeping the current page on screen while
   expect(pagination).toHaveTextContent("Page 2 of 3");
   expect(within(pagination).getByRole("link", { name: "Previous page" })).toHaveAttribute("href", "/explore");
   expect(within(pagination).getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/explore?page=3");
-  expect(screen.getByRole("heading", { level: 1, name: "Explore" })).toHaveFocus();
+  expect(screen.getByRole("heading", { level: 1, name: "Explore the universe." })).toHaveFocus();
 });
 
 it("keeps the collection in the page links and has no Next link on the last page", async () => {
@@ -190,7 +223,7 @@ it("moves focus to the heading without scrolling, so going Back keeps the restor
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
   onTestFinished(() => focus.mockRestore());
   open("/explore");
-  const heading = screen.getByRole("heading", { level: 1, name: "Explore" });
+  const heading = screen.getByRole("heading", { level: 1, name: "Explore the universe." });
   expect(heading).toHaveFocus();
   expect(focus.mock.calls[focus.mock.contexts.indexOf(heading)]).toEqual([{ preventScroll: true }]);
   await screen.findByRole("link", { name: "Synthetic 1" });
@@ -271,10 +304,31 @@ it("shows Page not found for a page past the end", async () => {
   expect(document.title).toBe("Page not found — Explore — Exoverse");
 });
 
+it("still lists topics when the plates cannot be loaded, offering a retry that brings them", async () => {
+  server.use(http.get("*/api/v1/categories", () => problemResponse(503, "about:blank", "Service Unavailable")));
+  topics(() => pageOf(worlds("Synthetic", 1)));
+  const user = open("/explore");
+
+  expect(await screen.findByRole("link", { name: "Synthetic 1" })).toBeVisible();
+  const plates = screen.getByRole("navigation", { name: "Collections" });
+  expect(await within(plates).findByRole("alert")).toHaveTextContent("The collections couldn’t be loaded.");
+  server.use(http.get("*/api/v1/categories", () => HttpResponse.json(categories)));
+  await user.click(within(plates).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("link", { name: "Synthetic First, 45 published topics" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 2, name: "All published topics" })).toBeVisible();
+});
+
+it("names a collection by its address when neither the collections nor its topics can be loaded", async () => {
+  server.use(http.get("*/api/v1/categories", () => problemResponse(503, "about:blank", "Service Unavailable")));
+  topics(() => problemResponse(503, "about:blank", "Service Unavailable"));
+  open("/explore?category=syn-first");
+  expect(await screen.findByRole("heading", { level: 1, name: "syn-first" })).toBeVisible();
+});
+
 it("still lists topics when the collections cannot be loaded, offering a retry for the filters", async () => {
   server.use(http.get("*/api/v1/categories", () => problemResponse(503, "about:blank", "Service Unavailable")));
   topics(() => pageOf(worlds("Synthetic", 1)));
-  open("/explore");
+  open("/explore?evidence=OBSERVED");
 
   expect(await screen.findByRole("link", { name: "Synthetic 1" })).toBeVisible();
   const filters = screen.getByRole("navigation", { name: "Collections" });
@@ -324,9 +378,9 @@ it("filters by the chosen label: the URL changes, the page resets, and the previ
   expect(requests.map(params).at(-1)).toEqual({ category: "syn-first", evidence: "HYPOTHESIS", page: "0", size: "20" });
   expect(within(evidenceFilter()).getByRole("link", { name: "Hypothesis" })).toHaveAttribute("aria-current", "true");
   expect(within(evidenceFilter()).getByRole("link", { name: "Any evidence" })).not.toHaveAttribute("aria-current");
-  expect(await screen.findByText("Collection: Synthetic First · Evidence: Hypothesis")).toBeVisible();
+  expect(await screen.findByText("Evidence: Hypothesis")).toBeVisible();
   expect(document.title).toBe("Synthetic First · Hypothesis — Explore — Exoverse");
-  expect(screen.getByRole("heading", { level: 1, name: "Explore" })).toHaveFocus();
+  expect(screen.getByRole("heading", { level: 1, name: "Synthetic First" })).toHaveFocus();
 
   // Back returns to the unfiltered second page.
   await user.router.navigate(-1);
@@ -380,7 +434,8 @@ it("clears the evidence label with Any evidence, keeping the collection and goin
   expect(location(user.router)).toBe("/explore?category=syn-first");
   expect(await screen.findByRole("link", { name: "Everything 1" })).toBeVisible();
   expect(requests.map(params).at(-1)).toEqual({ category: "syn-first", page: "0", size: "20" });
-  expect(screen.getByText("Collection: Synthetic First")).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1, name: "Synthetic First" })).toBeVisible();
+  expect(screen.queryByText("Evidence: Theoretical")).not.toBeInTheDocument();
 });
 
 it("says so when no published topic has the chosen label, with or without a collection", async () => {
@@ -437,7 +492,7 @@ const collectionFilter = () => screen.getByRole("navigation", { name: "Collectio
 
 it("shows each collection's published-topic count from the server, but none for All or an empty collection", async () => {
   topics(() => pageOf([]));
-  open("/explore");
+  open("/explore?category=syn-first");
 
   const first = await within(collectionFilter()).findByRole("link", { name: "Synthetic First, 45 published topics" });
   // The digit is what is seen; the spoken count comes from the screen-reader text instead.
@@ -474,7 +529,7 @@ it("shows no counts while the collections are loading", async () => {
   const loaded = new Promise<void>(resolve => { release = resolve; });
   server.use(http.get("*/api/v1/categories", async () => { await loaded; return HttpResponse.json(categories); }));
   topics(() => pageOf(worlds("Synthetic", 1)));
-  open("/explore");
+  open("/explore?category=syn-first");
 
   await screen.findByRole("link", { name: "Synthetic 1" });
   expect(within(collectionFilter()).getAllByRole("link").map(link => link.textContent)).toEqual(["All"]);
@@ -499,6 +554,7 @@ function searchResults(respond: (url: URL) => Response | TopicSearchPage, delayM
   }));
 }
 
+const searchButton = () => within(screen.getByRole("search", { name: "Explore" })).getByRole("button", { name: "Search" });
 const searchBox = () => screen.getByRole("searchbox", { name: "Search all topics" });
 /** Every link in both filters, as [name, href, aria-disabled]. */
 const filterLinks = () => [collectionFilter(), evidenceFilter()].flatMap(nav => within(nav).getAllByRole("link"))
@@ -512,7 +568,7 @@ it("searches all topics with the trimmed terms in the URL, asking the search API
   expect(within(collectionFilter()).getByRole("link", { name: "Synthetic First" })).toHaveAttribute("aria-current", "true");
 
   await user.type(searchBox(), "  red planet  ");
-  await user.click(screen.getByRole("button", { name: "Search" }));
+  await user.click(searchButton());
 
   expect(location(user.router)).toBe("/explore?q=red+planet");
   expect(await screen.findByRole("link", { name: "Found 1" })).toBeVisible();
@@ -521,7 +577,7 @@ it("searches all topics with the trimmed terms in the URL, asking the search API
   expect(screen.getByText("Search: “red planet”")).toBeVisible();
   expect(document.title).toBe("Search: red planet — Explore — Exoverse");
   expect(searchBox()).toHaveValue("red planet");
-  expect(screen.getByRole("heading", { level: 1, name: "Explore" })).toHaveFocus();
+  expect(screen.getByRole("heading", { level: 1, name: "Explore the universe." })).toHaveFocus();
 
   // Every filter is shown but off: no target, announced as unavailable, none marked current.
   expect(screen.getByText("The collection and evidence filters are off while you search. Clear the search to use them.")).toBeVisible();
@@ -657,7 +713,7 @@ it("clears the search with its link or an empty box, back to all topics with the
   expect(location(user.router)).toBe("/explore");
   expect(await screen.findByRole("link", { name: "Listed 1" })).toBeVisible();
   expect(searchBox()).toHaveValue("");
-  expect(within(collectionFilter()).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
+  expect(within(evidenceFilter()).getByRole("link", { name: "Any evidence" })).toHaveAttribute("aria-current", "true");
   expect(screen.queryByText(/filters are off/)).not.toBeInTheDocument();
 
   await user.router.navigate("/explore?q=mars");
@@ -674,14 +730,14 @@ it("does nothing for an empty box while browsing, and adds no history entry for 
   const user = open("/explore?category=syn-first");
   await screen.findByRole("link", { name: "Listed 1" });
 
-  await user.click(screen.getByRole("button", { name: "Search" }));
+  await user.click(searchButton());
   expect(location(user.router)).toBe("/explore?category=syn-first");
   expect(searches).toHaveLength(0);
 
   await user.type(searchBox(), "mars{Enter}");
   await screen.findByRole("link", { name: "Found 1" });
   expect(user.router.state.historyAction).toBe("PUSH");
-  await user.click(screen.getByRole("button", { name: "Search" }));
+  await user.click(searchButton());
   expect(user.router.state.historyAction).toBe("REPLACE");
   await user.router.navigate(-1);
   expect(location(user.router)).toBe("/explore?category=syn-first");

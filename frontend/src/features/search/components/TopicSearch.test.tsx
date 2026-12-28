@@ -9,7 +9,10 @@ import { server } from "../../../test/msw/server";
 import { emptyRelated, makeTopic } from "../../../test/topicFixtures";
 import { makeItem, makePage, problemResponse, SEARCH_URL, searchHandler } from "../../../test/searchFixtures";
 
-function renderApp() {
+const searchButton = () => within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: "Search" });
+
+/** Opens the app on the homepage with the header's search open, as after a click on its button. */
+function renderApp({ searchOpen = true } = {}) {
   // The app opens on the homepage, which lists the collections; an empty list keeps it quiet.
   server.use(emptyRelated, http.get("*/api/v1/categories", () => HttpResponse.json({ items: [] })), ...[alpha, beta].map(item =>
     http.get(`*/api/v1/topics/${item.slug}`, () => HttpResponse.json(makeTopic(item)))));
@@ -20,6 +23,7 @@ function renderApp() {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  if (searchOpen) fireEvent.click(searchButton());
   return { router, user: userEvent.setup() };
 }
 
@@ -110,7 +114,7 @@ describe("TopicSearch results and states", () => {
     expect(await screen.findByText("Searching…")).toBeInTheDocument();
     expect(await screen.findByText("No matching topics found.")).toBeInTheDocument();
     // Blueprint v0.3 section 8, "Empty search": a friendly message plus suggested searches.
-    const suggestions = screen.getByRole("list", { name: "Suggested searches" });
+    const suggestions = within(screen.getByRole("search", { name: "Site" })).getByRole("list", { name: "Suggested searches" });
     expect(within(suggestions).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["habitable exoplanets", "/explore?q=habitable+exoplanets"],
       ["black holes", "/explore?q=black+holes"],
@@ -143,7 +147,7 @@ describe("TopicSearch results and states", () => {
 
     expect(router.state.location.pathname + router.state.location.search).toBe("/explore?q=world");
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
-    expect(combobox()).toHaveValue("");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("offers no link to more results when the list already shows them all", async () => {
@@ -239,7 +243,7 @@ describe("TopicSearch keyboard and navigation", () => {
 
     expect(router.state.location.pathname).toBe("/topic/alpha-world");
     expect(await screen.findByRole("heading", { name: alpha.name })).toBeInTheDocument();
-    expect(combobox()).toHaveValue("");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("arrow keys move the highlighted option, announced through aria-activedescendant, and Enter opens it", async () => {
@@ -351,13 +355,28 @@ describe("TopicSearch keyboard and navigation", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 
-    await user.tab();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(searchButton()).toHaveFocus();
     await waitFor(() => expect(combobox()).toHaveAttribute("aria-expanded", "false"));
+  });
+
+  it("closes with Tab too, forward out of the search and on to the page", async () => {
+    server.use(http.get(SEARCH_URL, () => HttpResponse.error()));
+    const { user } = renderApp();
+
+    await user.type(combobox(), "alpha");
+    await screen.findByRole("alert");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("main")).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("the whole journey works from the keyboard alone, starting from a skip link", async () => {
     server.use(searchHandler([alpha]));
-    const { router, user } = renderApp();
+    const { router, user } = renderApp({ searchOpen: false });
 
     await user.tab();
     expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
@@ -366,6 +385,8 @@ describe("TopicSearch keyboard and navigation", () => {
     await user.tab();
     expect(screen.getByRole("link", { name: "Explore" })).toHaveFocus();
     await user.tab();
+    expect(searchButton()).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(combobox()).toHaveFocus();
     await user.keyboard("alpha");
     await screen.findByRole("option", { name: /Alpha World/ });

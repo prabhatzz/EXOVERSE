@@ -8,7 +8,7 @@ import { searchHref } from "../../explore/url";
 import { SuggestedSearches } from "./SuggestedSearches";
 
 /** Search box with a suggestions dropdown, implemented as an ARIA combobox with a listbox popup. */
-export function TopicSearch() {
+export function TopicSearch({ autoFocus = false }: { autoFocus?: boolean }) {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const baseId = useId();
@@ -76,7 +76,8 @@ export function TopicSearch() {
         break;
       }
       case "Escape":
-        if (open) {
+        // With nothing shown under the box there is nothing to close here: the header closes the whole search.
+        if (showPanel) {
           event.preventDefault();
           setOpen(false);
           setActiveIndex(-1);
@@ -100,7 +101,7 @@ export function TopicSearch() {
       ref={rootRef}
       role="search"
       aria-label="Site"
-      className="relative w-full max-w-md"
+      className="relative w-full max-w-3xl"
       onBlur={(event) => {
         if (!rootRef.current?.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -112,6 +113,7 @@ export function TopicSearch() {
         id={`${baseId}-input`}
         type="text"
         role="combobox"
+        autoFocus={autoFocus}
         autoComplete="off"
         spellCheck={false}
         placeholder="Search worlds and topics"
@@ -123,7 +125,7 @@ export function TopicSearch() {
         onChange={handleChange}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
-        className="w-full rounded-full border border-dim bg-surface px-4 min-h-11 text-starlight placeholder:text-dim"
+        className="min-h-13 w-full rounded-xs border border-line-mid bg-surface px-4 text-starlight placeholder:text-dim"
       />
 
       <div role="status" className="sr-only">
@@ -135,7 +137,7 @@ export function TopicSearch() {
         // Keeps focus in the input when the pointer is used inside the panel. Without this the input's blur
         // closes the panel before the click lands, so a mouse click never selected anything.
         onMouseDown={(event) => event.preventDefault()}
-        className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-white/10 bg-surface-raised shadow-xl"
+        className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden border border-line-mid bg-surface-raised"
       >
         {state.kind === "loading" && <p className="px-4 py-3 text-mist">Searching…</p>}
         {state.kind === "tooLong" && (
@@ -153,7 +155,7 @@ export function TopicSearch() {
             <button
               type="button"
               onClick={retry}
-              className="min-h-11 rounded-full border border-ice px-3 text-ice hover:bg-ice/10"
+              className="text-action"
             >
               Try again
             </button>
@@ -185,11 +187,11 @@ export function TopicSearch() {
               </span>
               {item.hook && <span className="mt-1 block text-sm text-mist">{item.hook}</span>}
               <span className="mt-1 flex flex-wrap gap-2 text-xs text-mist">
-                <span className="rounded border border-white/20 px-1.5 py-0.5">
+                <span className="chip">
                   {EVIDENCE_LABEL_TEXT[item.evidenceLabel]}
                 </span>
                 {item.researchStatus === "UNDER_INVESTIGATION" && (
-                  <span className="rounded border border-violet/60 px-1.5 py-0.5">{RESEARCH_STATUS_TEXT.UNDER_INVESTIGATION}</span>
+                  <span className="chip">{RESEARCH_STATUS_TEXT.UNDER_INVESTIGATION}</span>
                 )}
               </span>
             </li>
@@ -199,7 +201,7 @@ export function TopicSearch() {
           <Link
             to={searchHref(normalizeQuery(text), 1)}
             onClick={reset}
-            className="flex min-h-11 items-center border-t border-white/10 px-4 text-ice underline -outline-offset-2"
+            className="flex min-h-11 items-center border-t border-line px-4 text-ice underline underline-offset-4 -outline-offset-2"
           >
             See all {state.totalItems} results
           </Link>

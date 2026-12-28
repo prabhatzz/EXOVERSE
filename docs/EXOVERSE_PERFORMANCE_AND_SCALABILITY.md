@@ -132,6 +132,8 @@ Use the Core Web Vitals as the user-experience baseline, measured at the 75th pe
 
 These targets apply to representative page loads and should be evaluated with field data when available. A separately loaded interactive 3D experience also needs its own device-specific performance tests.
 
+*(Added 28 December 2026, owner decision VIS-C19.)* Limits for what the frontend ships, as uncompressed file sizes in the production build (1 KB = 1,000 bytes): 400 KB for all images together, 450 KB for the main script and 1,000 KB for the 3D scene.
+
 ## 5. API and backend performance
 
 - Keep responses purpose-built and bounded. Do not serialize JPA entities or return unbounded related records.

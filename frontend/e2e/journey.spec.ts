@@ -4,10 +4,10 @@ import { expect, test } from "./same-origin";
 // the real backend and MySQL, with the synthetic fixture from seed.setup.ts.
 test("a visitor goes from the homepage through search to a topic page", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Exoverse" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Worlds beyond our own." })).toBeVisible();
 
-  const explore = page.getByRole("region", { name: "Explore" });
-  const cards = explore.getByRole("listitem");
+  const index = page.getByRole("region", { name: "The index" });
+  const cards = index.getByRole("list", { name: "Collections" }).getByRole("listitem");
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0)).toContainText("Synthetic E2E Collection");
   await expect(cards.nth(0)).toContainText("1 published topic"); // the draft is not counted
@@ -16,6 +16,7 @@ test("a visitor goes from the homepage through search to a topic page", async ({
   await expect(cards.nth(3)).toContainText("Evidence Fixture Collection"); // the evidence filter journey's fixture
   await expect(cards.nth(3)).toContainText("24 published topics"); // the draft is not counted
 
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Search" }).click();
   await page.getByRole("combobox", { name: "Search topics" }).fill("synthetic e2e");
   const options = page.getByRole("listbox", { name: "Topic suggestions" }).getByRole("option");
   await expect(options).toHaveCount(1); // the draft is not searchable
@@ -24,16 +25,19 @@ test("a visitor goes from the homepage through search to a topic page", async ({
   await expect(page).toHaveURL(/\/topic\/e2e-synthetic-world$/);
   await expect(page.getByRole("heading", { level: 1, name: "Synthetic E2E World" })).toBeVisible();
   await expect(page).toHaveTitle("Synthetic E2E World — Exoverse");
+  // As written, not in capitals: TRAPPIST-1e is a planet, and a capital letter would name a companion star.
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Synthetic E2E World", { useInnerText: true });
+  // The topic opens on an imagined planet, which says that it is one.
+  await expect(page.getByText("Artist’s impression.")).toBeVisible();
 });
 
 // M4 slice 2: Home → a collection card → that collection on the Explore page → Topic page.
 test("a visitor goes from a homepage collection through the Explore page to a topic page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("region", { name: "Explore" }).getByRole("link", { name: "Synthetic E2E Collection" }).click();
+  await page.getByRole("region", { name: "The index" }).getByRole("link", { name: "Synthetic E2E Collection" }).click();
 
   await expect(page).toHaveURL(/\/explore\?category=e2e-synthetic-collection$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible();
-  await expect(page.getByText("Collection: Synthetic E2E Collection")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Synthetic E2E Collection" })).toBeVisible();
   await expect(page).toHaveTitle("Synthetic E2E Collection — Explore — Exoverse");
 
   const filters = page.getByRole("navigation", { name: "Collections" });
@@ -103,7 +107,8 @@ test("a visitor filters Explore by evidence label and collection, pages through 
   // With the collection: the page resets and the outlier from another collection drops out.
   await collections.getByRole("link", { name: "Evidence Fixture Collection" }).click();
   await expect(page).toHaveURL(/\/explore\?category=e2e-evidence-collection&evidence=HYPOTHESIS$/);
-  await expect(page.getByText("Collection: Evidence Fixture Collection · Evidence: Hypothesis")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Evidence Fixture Collection" })).toBeVisible();
+  await expect(page.getByText("Evidence: Hypothesis", { exact: true }).first()).toBeVisible();
   await expect(topics).toHaveCount(20);
   await expect(topics.filter({ hasNotText: "Evidence: Hypothesis" })).toHaveCount(0);
   await expect(topics.first()).toContainText("Evidence Fixture H01"); // the H00 draft is not listed
@@ -179,6 +184,9 @@ test("a visitor searches from a filtered Explore page, pages through, goes Back 
 
   await page.getByRole("link", { name: "Clear search" }).click();
   await expect(page).toHaveURL(/\/explore$/);
-  await expect(collections.getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "true");
+  // Nothing is chosen, so the page opens with a plate for every collection and has no filter row.
+  await expect(collections.getByRole("listitem")).toHaveCount(4);
+  await expect(collections.getByRole("link", { name: "All", exact: true })).toHaveCount(0);
+  await expect(evidence.getByRole("link", { name: "Any evidence" })).toHaveAttribute("aria-current", "true");
   await expect(box).toHaveValue("");
 });

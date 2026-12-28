@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { stubReducedMotion } from "../../test/reducedMotion";
+import { stubReducedMotion } from "../test/reducedMotion";
 import { usePrefersReducedMotion } from "./reducedMotion";
 
 it("is false when the browser cannot report the preference", () => {

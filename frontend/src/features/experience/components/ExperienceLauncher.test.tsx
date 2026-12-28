@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { shouldRetry } from "../../../lib/queryClient";
 import { experienceDetail, experienceSummary, experienceUrl } from "../../../test/experienceFixtures";
@@ -10,7 +12,7 @@ import { server } from "../../../test/msw/server";
 import { stubReducedMotion } from "../../../test/reducedMotion";
 import { problemResponse } from "../../../test/searchFixtures";
 import { EXPERIENCE_NOT_FOUND } from "../api";
-import type { ExperienceDetail, ExperienceSceneProps } from "../types";
+import type { ExperienceSceneProps } from "../types";
 import { hasWebGL2 } from "../webgl";
 import { ExperienceLauncher } from "./ExperienceLauncher";
 
@@ -19,24 +21,27 @@ vi.mock("../webgl", () => ({ hasWebGL2: vi.fn() }));
 const realSceneImports = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../scene/PlanetViewerScene", () => {
   realSceneImports.count++;
-  return { default: ({ experience }: { experience: ExperienceDetail }) => <p>Mocked scene: {experience.title}</p> };
+  return { default: () => <p>Mocked scene</p> };
 });
 
 // Records each render's props, so a test can call the callbacks the launcher passed to the scene.
 const fakeSceneRender = vi.fn<(props: ExperienceSceneProps) => void>();
 function FakeScene(props: ExperienceSceneProps) {
   fakeSceneRender(props);
+  const { onReady } = props;
+  useEffect(onReady, [onReady]);
   return <>
-    <p>Fake scene: {props.experience.title}</p>
+    <p>Fake scene</p>
     {props.controlsSlot && createPortal(<button type="button">Fake control</button>, props.controlsSlot)}
   </>;
 }
 const sceneModule = { default: FakeScene };
+const loadsScene = () => vi.fn(() => Promise.resolve(sceneModule));
 
 function deferred<T>() {
-  let resolve!: (value: T) => void, reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(res => { resolve = res; });
+  return { promise, resolve };
 }
 
 let apiCalls: number;
@@ -45,321 +50,308 @@ function experienceResponds(respond: () => Response | Promise<Response>) {
   server.use(http.get(experienceUrl, () => { apiCalls++; return respond(); }));
 }
 
-function renderLauncher(loadScene?: () => Promise<typeof sceneModule>) {
+function renderStage({ loadScene, at = "/topic/world", showEvidence }: {
+  loadScene?: () => Promise<typeof sceneModule>; at?: string; showEvidence?: boolean;
+} = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry, retryDelay: 0 } } });
-  render(<QueryClientProvider client={client}>
-    <ExperienceLauncher experience={experienceSummary} {...(loadScene ? { loadScene } : {})} />
-  </QueryClientProvider>);
-  return userEvent.setup();
+  const stage = <main><ExperienceLauncher experience={experienceSummary} facts={<p>Fact beside the planet</p>} companion={<p>Companion</p>}
+    {...(loadScene ? { loadScene } : {})} {...(showEvidence === undefined ? {} : { showEvidence })}><h1>World</h1></ExperienceLauncher></main>;
+  const router = createMemoryRouter([
+    { path: "/topic/world", element: <><header><input aria-label="Site search" /></header>{stage}</> },
+    { path: "*", element: <p>Another page</p> },
+  ], { initialEntries: ["/before", at], initialIndex: 1 });
+  const view = render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  return Object.assign(userEvent.setup(), { router, ...view });
 }
 
-const frame = () => screen.getByTestId("experience-frame");
+const enterButton = () => screen.getByRole("button", { name: "Enter observatory" });
+const surface = () => screen.getByRole("application", { name: `3D view of ${experienceSummary.title}` });
+const stage = () => document.querySelector(".world-stage")!;
+const poster = () => screen.getByRole("img", { name: /imagined rocky world/ });
+const pause = () => new Promise(resolve => setTimeout(resolve, 20));
 
 beforeEach(() => {
+  fakeSceneRender.mockClear();
   vi.mocked(hasWebGL2).mockReset().mockReturnValue(true);
   experienceResponds(() => HttpResponse.json(experienceDetail));
 });
 
-it("reserves the frame and does nothing until Launch: no WebGL probe, no request, no scene import", async () => {
-  const loadScene = vi.fn(() => Promise.resolve(sceneModule));
-  renderLauncher(loadScene);
+it("opens on one stage: the title, the planet's picture and the values together, with nothing else loaded", async () => {
+  const loadScene = loadsScene();
+  renderStage({ loadScene });
 
-  expect(screen.getByRole("heading", { name: experienceSummary.title })).toBeVisible();
-  expect(frame()).toHaveClass("aspect-video");
-  expect(within(frame()).getByText(/loads only when you launch it/)).toBeVisible();
-  expect(within(frame()).getByRole("button", { name: "Launch experience" })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
-  await new Promise(resolve => setTimeout(resolve, 20));
+  for (const part of [screen.getByRole("heading", { name: "World" }), poster(), screen.getByText("Fact beside the planet"), enterButton()]) {
+    expect(stage()).toContainElement(part);
+  }
+  expect(screen.queryByRole("application")).not.toBeInTheDocument();
+  await pause();
   expect(hasWebGL2).not.toHaveBeenCalled();
   expect(loadScene).not.toHaveBeenCalled();
   expect(apiCalls).toBe(0);
 });
 
-it("imports the real scene module only after Launch is clicked", async () => {
-  const user = renderLauncher(); // the default loader: a dynamic import of the (mocked) scene module
-  await new Promise(resolve => setTimeout(resolve, 20));
+it("says at all times that the planet is an artist's impression, and what it does not show", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  const caption = () => screen.getByText("Artist’s impression.").closest("p");
+  const words = "Artist’s impression. The surface is invented, and so are its light, its slow turn and the astronaut. It is not an observation, and it does not show this world’s real surface, colour, atmosphere or rotation.";
+  expect(caption()).toHaveTextContent(words);
+  await user.click(enterButton());
+  await screen.findByText("Fake scene");
+  expect(caption()).toHaveTextContent(words);
+});
+
+it("imports the real scene module only on entering", async () => {
+  const user = renderStage(); // the default loader: a dynamic import of the (mocked) scene module
+  await pause();
   expect(realSceneImports.count).toBe(0);
-
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  expect(await screen.findByText(`Mocked scene: ${experienceDetail.title}`)).toBeVisible();
+  await user.click(enterButton());
+  expect(await screen.findByText("Mocked scene")).toBeInTheDocument();
   expect(realSceneImports.count).toBe(1);
 });
 
-it("on Launch, starts the scene chunk and the experience request in parallel, in the same frame", async () => {
+it("on entering, loads the scene and the experience together and keeps the poster until the scene has drawn", async () => {
   const chunk = deferred<typeof sceneModule>();
-  const response = deferred<Response>();
-  experienceResponds(() => response.promise);
   const loadScene = vi.fn(() => chunk.promise);
-  const user = renderLauncher(loadScene);
-  const reserved = frame();
+  const user = renderStage({ loadScene });
+  const picture = poster();
 
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
+  await user.click(enterButton());
 
   expect(hasWebGL2).toHaveBeenCalledOnce();
   expect(loadScene).toHaveBeenCalledOnce();
   await waitFor(() => expect(apiCalls).toBe(1)); // requested while the chunk is still pending
-  expect(within(reserved).getByRole("status")).toHaveTextContent("Loading visualization…");
-  expect(frame()).toBe(reserved);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading visualization…");
+  expect(poster()).toBe(picture);
+  expect(stage()).not.toHaveAttribute("data-live");
 
-  response.resolve(HttpResponse.json(experienceDetail));
-  await new Promise(resolve => setTimeout(resolve, 20));
-  expect(within(reserved).getByText("Loading visualization…")).toBeVisible(); // still waiting for the chunk
   chunk.resolve(sceneModule);
-
-  expect(await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`)).toBeVisible();
-  expect(within(reserved).getByText("Hypothesis").parentElement).toHaveTextContent("Evidence: Hypothesis");
-  expect(frame()).toBe(reserved);
+  await screen.findByText("Fake scene");
+  await waitFor(() => expect(stage()).toHaveAttribute("data-live"));
+  expect(poster()).toBe(picture); // the same element: the scene stands its planet on it
+  expect(screen.getByRole("status")).toHaveTextContent("The planet is ready to explore.");
+  expect(fakeSceneRender.mock.lastCall![0].poster).toBe(picture.parentElement);
+  expect(fakeSceneRender.mock.lastCall![0].surface).toBe(surface());
 });
 
-it("hides the evidence badge only when showEvidence is false (the local demo's option), leaving the caption", async () => {
-  const user = userEvent.setup();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <ExperienceLauncher experience={experienceSummary} showEvidence={false} loadScene={() => Promise.resolve(sceneModule)} />
-  </QueryClientProvider>);
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
+it("shows the experience's own description and evidence label, from the API", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  expect((await screen.findByText("Hypothesis")).parentElement).toHaveTextContent("Evidence for this view: Hypothesis");
+  expect(screen.getByText(experienceDetail.description!)).toBeVisible();
+  expect(surface()).toHaveAccessibleDescription(expect.stringContaining(experienceDetail.description!));
+});
 
-  await screen.findByText(`Fake scene: ${experienceDetail.title}`);
-  expect(screen.queryByText(/Evidence:/)).not.toBeInTheDocument();
+it("hides the evidence label only when showEvidence is false (the local demo's option)", async () => {
+  const user = renderStage({ loadScene: loadsScene(), showEvidence: false });
+  await user.click(enterButton());
+  await screen.findByText(experienceDetail.description!);
   expect(screen.queryByText("Hypothesis")).not.toBeInTheDocument();
-  expect(screen.getByText(/Illustrative visualization\. Shape only/)).toBeVisible();
 });
 
-it("shows the evidence badge by default and with showEvidence true", async () => {
-  for (const props of [{}, { showEvidence: true }]) {
-    const user = userEvent.setup();
-    const { unmount } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ExperienceLauncher experience={experienceSummary} loadScene={() => Promise.resolve(sceneModule)} {...props} />
-    </QueryClientProvider>);
-    await user.click(screen.getByRole("button", { name: "Launch experience" }));
-    await screen.findByText(`Fake scene: ${experienceDetail.title}`);
-    expect(screen.getByText("Hypothesis").parentElement).toHaveTextContent("Evidence: Hypothesis");
-    unmount();
-  }
+it("names every way to move the planet, and shows no button that does it", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  await screen.findByText("Fake scene");
+  expect(surface()).toHaveAccessibleDescription(expect.stringMatching(/Drag to turn, scroll to zoom.*arrows turn, \+ and − zoom, R resets, Esc leaves/));
+  expect(within(screen.getByRole("main")).getAllByRole("button").map(button => button.textContent)).toEqual(["Close", "Fake control"]);
 });
 
-it("captions the open viewer with its image class and the disclaimer, below the canvas on phones", async () => {
-  const user = renderLauncher(() => Promise.resolve(sceneModule));
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  const figure = (await within(frame()).findByText(`Fake scene: ${experienceDetail.title}`)).closest("figure")!;
-  const caption = figure.querySelector("figcaption")!;
-  // Visual Guide §14.3: the same image class and wording as the static fallback's caption.
-  expect(caption).toHaveTextContent("◐ Scientific visualization · Illustrative visualization. Shape only; it does not show this world’s real surface, colour or atmosphere.");
-  expect(within(caption).getByText("◐")).toHaveAttribute("aria-hidden", "true");
-  expect(within(caption).getByText("Scientific visualization")).toBeVisible();
-  // jsdom applies no CSS, so check the layout contract: a canvas row and a caption row on phones,
-  // the caption laid over the frame only from sm, where it no longer reaches the sphere.
-  expect(figure).toHaveClass("grid", "grid-rows-[minmax(0,1fr)_auto]", "sm:block");
-  expect(caption).toHaveClass("sm:absolute", "sm:bottom-0");
-  expect(caption).not.toHaveClass("absolute");
+it("moves the focus to the planet on entering and back to the button on closing", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  expect(surface()).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(enterButton()).toHaveFocus();
+  expect(screen.queryByText("Fake scene")).not.toBeInTheDocument();
+  expect(stage()).not.toHaveAttribute("data-live");
 });
 
-it("shows the static fallback without WebGL 2, and never requests the experience or imports the scene", async () => {
-  vi.mocked(hasWebGL2).mockReturnValue(false);
-  const loadScene = vi.fn(() => Promise.resolve(sceneModule));
-  const user = renderLauncher(loadScene);
-  const reserved = frame();
+it("closes on Escape anywhere on the page, but not from the site's search above it", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  await user.click(screen.getByRole("textbox", { name: "Site search" }));
+  await user.keyboard("{Escape}");
+  expect(surface()).toBeInTheDocument();
+  act(() => surface().focus());
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(enterButton()).toHaveFocus());
+});
 
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
+it("has its own address: Back leaves it, Close goes back rather than adding a step", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  expect(user.router.state.location.search).toBe("?view=observatory");
+  await act(() => user.router.navigate(-1));
+  expect(user.router.state.location.search).toBe("");
+  expect(enterButton()).toHaveFocus();
 
-  const image = within(reserved).getByRole("img", { name: /illustrative outline of a generic sphere/i });
-  expect(image).toBeVisible();
-  expect(image.getAttribute("src")).not.toMatch(/^data:/); // a separate asset, not inlined
-  expect(within(reserved).getByRole("status")).toHaveTextContent("WebGL 2 isn’t available");
-  const caption = image.closest("figure")!.querySelector("figcaption")!;
-  expect(caption).toHaveTextContent("◐ Scientific visualization · Illustrative visualization. Shape only; it does not show this world’s real surface, colour or atmosphere.");
-  expect(within(caption).getByText("◐")).toHaveAttribute("aria-hidden", "true");
-  expect(within(caption).getByText("Scientific visualization")).toBeVisible();
-  // jsdom applies no CSS, so check the layout contract that keeps a phone-height frame readable: tighter text
-  // below sm, and "safe" centring with scrolling, so overflow never cuts off the top or the message.
-  expect(caption.closest("figure")).toHaveClass("justify-center-safe", "overflow-y-auto", "max-sm:p-2");
-  expect(caption).toHaveClass("max-sm:text-xs");
-  expect(within(reserved).queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
-  await new Promise(resolve => setTimeout(resolve, 20));
+  await user.click(enterButton());
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(user.router.state.location.search).toBe(""));
+  await act(() => user.router.navigate(-1));
+  expect(user.router.state.location.pathname).toBe("/before"); // one step back from the topic, not into the planet
+});
+
+it("opens entered from a shared address, without taking the focus, and closes in place", async () => {
+  const user = renderStage({ loadScene: loadsScene(), at: "/topic/world?view=observatory&from=x" });
+  expect(await screen.findByText("Fake scene")).toBeInTheDocument();
+  expect(surface()).not.toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(user.router.state.location).toMatchObject({ pathname: "/topic/world", search: "?from=x" });
+  expect(enterButton()).toHaveFocus();
+});
+
+it.each([
+  ["without WebGL 2", /WebGL 2 isn’t available/, () => { vi.mocked(hasWebGL2).mockReturnValue(false); }, 1],
+  ["with reduced motion", /set to reduce motion/, () => { stubReducedMotion(true); }, 0],
+])("%s, keeps the still picture, says why, and loads nothing", async (_, message, arrange, probes) => {
+  arrange();
+  const loadScene = loadsScene();
+  const user = renderStage({ loadScene });
+  await user.click(enterButton());
+
+  expect(screen.getByRole("status")).toHaveTextContent(message);
+  expect(poster()).toBeVisible();
+  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+  expect(screen.queryByRole("application")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  await pause();
+  expect(hasWebGL2).toHaveBeenCalledTimes(probes);
   expect(loadScene).not.toHaveBeenCalled();
   expect(apiCalls).toBe(0);
-  expect(frame()).toBe(reserved);
 });
 
-it("explains a 404 without retrying, inside the reserved frame", async () => {
-  experienceResponds(() => problemResponse(404, EXPERIENCE_NOT_FOUND, "Experience not found"));
-  const user = renderLauncher(() => Promise.resolve(sceneModule));
-  const reserved = frame();
+it("reads the motion preference at the moment of entering, even before the browser has reported a change", async () => {
+  const motion = stubReducedMotion(false);
+  const loadScene = loadsScene();
+  const user = renderStage({ loadScene });
+  motion.set(true, { notify: false }); // changed, but the change event has not fired yet
+  await user.click(enterButton());
+  expect(screen.getByRole("status")).toHaveTextContent("reduce motion");
+  await pause();
+  expect(loadScene).not.toHaveBeenCalled();
+});
 
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  expect(await within(reserved).findByRole("alert")).toHaveTextContent("no longer available");
-  expect(within(reserved).getByRole("img", { name: /illustrative outline/i })).toBeVisible();
-  expect(within(reserved).queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
+it("goes back to the still picture when reduced motion is turned on, and to the scene when it is turned off", async () => {
+  const motion = stubReducedMotion(false);
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  await screen.findByText("Fake scene");
+  act(() => motion.set(true));
+  expect(screen.queryByText("Fake scene")).not.toBeInTheDocument(); // unmounted: its GPU resources go
+  expect(stage()).not.toHaveAttribute("data-live");
+  expect(screen.getByRole("status")).toHaveTextContent("reduce motion");
+  act(() => motion.set(false));
+  expect(await screen.findByText("Fake scene")).toBeInTheDocument();
   expect(apiCalls).toBe(1);
-  expect(frame()).toBe(reserved);
+});
+
+it("explains a 404 without offering to try again", async () => {
+  experienceResponds(() => problemResponse(404, EXPERIENCE_NOT_FOUND, "Experience not found"));
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  expect(await screen.findByRole("alert")).toHaveTextContent("no longer available");
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  expect(poster()).toBeVisible();
+  expect(apiCalls).toBe(1);
 });
 
 it.each(["server", "network"])("shows a %s failure after the shared retries, and recovers with Try again", async failure => {
   let recovered = false;
   experienceResponds(() => recovered ? HttpResponse.json(experienceDetail)
     : failure === "network" ? HttpResponse.error() : new HttpResponse(null, { status: 503 }));
-  const user = renderLauncher(() => Promise.resolve(sceneModule));
-  const reserved = frame();
-
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  expect(await within(reserved).findByRole("alert")).toHaveTextContent("The visualization couldn’t be loaded.");
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  expect(await screen.findByRole("alert")).toHaveTextContent("The visualization couldn’t be loaded.");
   expect(apiCalls).toBe(3); // one request plus two retries
-  expect(frame()).toBe(reserved);
   recovered = true;
-  await user.click(within(reserved).getByRole("button", { name: /try again/i }));
-  expect(await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(experienceDetail.description!)).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
 });
 
-it("shows the fallback with Try again when the scene chunk fails to import, and loads it on retry", async () => {
+it("says when the scene cannot be loaded, and loads it on Try again", async () => {
   // React reports errors its boundaries catch through console.error; capture it to keep output clean.
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   onTestFinished(() => consoleError.mockRestore());
   const loadScene = vi.fn()
     .mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module"))
     .mockResolvedValue(sceneModule);
-  const user = renderLauncher(loadScene);
-  const reserved = frame();
-
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  expect(await within(reserved).findByRole("alert")).toHaveTextContent("The interactive view couldn’t be loaded.");
-  expect(within(reserved).getByRole("img", { name: /illustrative outline/i })).toBeVisible();
-  expect(frame()).toBe(reserved);
-  await user.click(within(reserved).getByRole("button", { name: /try again/i }));
-
-  expect(await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`)).toBeVisible();
+  const user = renderStage({ loadScene });
+  await user.click(enterButton());
+  expect(await screen.findByRole("alert")).toHaveTextContent("The interactive view couldn’t be loaded.");
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Fake scene")).toBeInTheDocument();
   expect(loadScene).toHaveBeenCalledTimes(2);
   expect(apiCalls).toBe(1); // the experience itself was not refetched
 });
 
-it("moves focus to Close on Launch and back to Launch on Close, from the scene and from an error", async () => {
-  const user = renderLauncher(() => Promise.resolve(sceneModule));
-
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-  await screen.findByText(`Fake scene: ${experienceDetail.title}`);
-  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
-  await user.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.getByRole("button", { name: "Launch experience" })).toHaveFocus();
-  expect(screen.queryByText(/Fake scene/)).not.toBeInTheDocument();
-
-  vi.mocked(hasWebGL2).mockReturnValue(false);
-  await user.keyboard("{Enter}");
-  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
-  await user.keyboard("{Enter}");
-  expect(screen.getByRole("button", { name: "Launch experience" })).toHaveFocus();
-});
-
-it("reserves the control row below the frame from Launch, before the scene arrives, and removes it on Close", async () => {
-  const chunk = deferred<typeof sceneModule>();
-  const user = renderLauncher(() => chunk.promise);
-  expect(screen.queryByTestId("experience-controls")).not.toBeInTheDocument();
-
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  const row = screen.getByTestId("experience-controls");
-  expect(row).toBeEmptyDOMElement();
-  expect(row).toHaveClass("min-h-[4.5rem]", "max-[358px]:min-h-[7.75rem]", "md:min-h-11"); // the height the scene's controls take, reserved
-  expect(frame().compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  chunk.resolve(sceneModule);
-
-  expect(await within(row).findByRole("button", { name: "Fake control" })).toBeVisible();
-  expect(screen.getByTestId("experience-controls")).toBe(row);
-  expect(within(frame()).queryByRole("button", { name: "Fake control" })).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.queryByTestId("experience-controls")).not.toBeInTheDocument();
-});
-
-it("with reduced motion, Launch shows the static illustration and loads nothing: no probe, request or scene", async () => {
-  stubReducedMotion(true);
-  const loadScene = vi.fn(() => Promise.resolve(sceneModule));
-  const user = renderLauncher(loadScene);
-  const reserved = frame();
-
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  const image = within(reserved).getByRole("img", { name: /illustrative outline of a generic sphere/i });
-  expect(image).toBeVisible();
-  expect(image.closest("figure")!.querySelector("figcaption")).toHaveTextContent("◐ Scientific visualization · Illustrative visualization.");
-  expect(within(reserved).getByRole("status")).toHaveTextContent("Your device is set to reduce motion, so a static illustration is shown instead of the interactive view.");
-  expect(within(reserved).queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
-  expect(screen.queryByTestId("experience-controls")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
-  await new Promise(resolve => setTimeout(resolve, 20));
-  expect(hasWebGL2).not.toHaveBeenCalled();
-  expect(loadScene).not.toHaveBeenCalled();
-  expect(apiCalls).toBe(0);
-  expect(frame()).toBe(reserved);
-
-  await user.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.getByRole("button", { name: "Launch experience" })).toHaveFocus();
-});
-
-it("reads the motion preference at the moment of Launch, even before the browser has reported a change", async () => {
-  const motion = stubReducedMotion(false);
-  const loadScene = vi.fn(() => Promise.resolve(sceneModule));
-  const user = renderLauncher(loadScene);
-
-  motion.set(true, { notify: false }); // changed, but the change event has not fired yet
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  expect(within(frame()).getByRole("status")).toHaveTextContent("reduce motion");
-  await new Promise(resolve => setTimeout(resolve, 20));
-  expect(hasWebGL2).not.toHaveBeenCalled();
-  expect(loadScene).not.toHaveBeenCalled();
-  expect(apiCalls).toBe(0);
-
-  await user.click(screen.getByRole("button", { name: "Close" }));
-  motion.set(false, { notify: false });
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-
-  expect(await within(frame()).findByText(`Fake scene: ${experienceDetail.title}`)).toBeVisible();
-});
-
-it("replaces an open viewer with the static illustration when reduced motion is turned on, and restores it when turned off", async () => {
-  const motion = stubReducedMotion(false);
-  const loadScene = vi.fn(() => Promise.resolve(sceneModule));
-  const user = renderLauncher(loadScene);
-  const reserved = frame();
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-  await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`);
-
-  act(() => motion.set(true));
-
-  expect(within(reserved).queryByText(/Fake scene/)).not.toBeInTheDocument(); // unmounted: its GPU resources go
-  expect(within(reserved).getByRole("img", { name: /illustrative outline/i })).toBeVisible();
-  expect(within(reserved).getByRole("status")).toHaveTextContent("reduce motion");
-  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
-
-  act(() => motion.set(false));
-
-  expect(await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`)).toBeVisible();
-  expect(loadScene).toHaveBeenCalledOnce();
-  expect(apiCalls).toBe(1);
-  expect(frame()).toBe(reserved);
-});
-
-it("shows the fallback with Try again when the WebGL context is lost, and rebuilds the scene on retry", async () => {
-  const loadScene = vi.fn(() => Promise.resolve(sceneModule));
-  const user = renderLauncher(loadScene);
-  const reserved = frame();
-  await user.click(screen.getByRole("button", { name: "Launch experience" }));
-  await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`);
-
+it("goes back to the still picture when the WebGL context is lost, and rebuilds the scene on Try again", async () => {
+  const loadScene = loadsScene();
+  const user = renderStage({ loadScene });
+  await user.click(enterButton());
+  await screen.findByText("Fake scene");
   act(() => fakeSceneRender.mock.lastCall![0].onContextLost());
-
-  expect(within(reserved).getByRole("alert")).toHaveTextContent("The interactive view stopped working.");
-  expect(within(reserved).getByRole("img", { name: /illustrative outline/i })).toBeVisible();
-  expect(within(reserved).queryByText(/Fake scene/)).not.toBeInTheDocument();
-  expect(frame()).toBe(reserved);
-  await user.click(within(reserved).getByRole("button", { name: /try again/i }));
-
-  expect(await within(reserved).findByText(`Fake scene: ${experienceDetail.title}`)).toBeVisible();
-  expect(within(reserved).queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("The interactive view stopped working.");
+  expect(screen.queryByText("Fake scene")).not.toBeInTheDocument();
+  expect(stage()).not.toHaveAttribute("data-live");
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Fake scene")).toBeInTheDocument();
   expect(loadScene).toHaveBeenCalledTimes(2); // a fresh scene, with a fresh WebGL context
-  expect(apiCalls).toBe(1);
-  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("lets the page know how close the planet is, for the words around it", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  await user.click(enterButton());
+  await screen.findByText("Fake scene");
+  expect(stage()).toHaveAttribute("data-stance", "home");
+  act(() => fakeSceneRender.mock.lastCall![0].onStance("near"));
+  expect(stage()).toHaveAttribute("data-stance", "near");
+});
+
+it("takes one step for several presses: Close and Escape together leave the planet, not the page", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  const enter = enterButton();
+  act(() => { enter.click(); enter.click(); });
+  await screen.findByText("Fake scene");
+  const close = screen.getByRole("button", { name: "Close" });
+  act(() => { close.click(); close.click(); fireEvent.keyDown(document.body, { key: "Escape" }); });
+  await waitFor(() => expect(enterButton()).toHaveFocus());
+  await pause();
+  expect(user.router.state.location).toMatchObject({ pathname: "/topic/world", search: "" });
+  await act(() => user.router.navigate(-1));
+  expect(user.router.state.location.pathname).toBe("/before");
+});
+
+it("does not take a held key for more presses, in or out", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  // A browser clicks a button again for every repeat of Enter, unless the key press is refused.
+  expect(fireEvent.keyDown(enterButton(), { key: "Enter" })).toBe(true);
+  expect(fireEvent.keyDown(enterButton(), { key: "Enter", repeat: true })).toBe(false);
+  await user.click(enterButton());
+  await screen.findByText("Fake scene");
+  fireEvent.keyDown(surface(), { key: "Escape", repeat: true }); // Escape held since before, for something else
+  await pause();
+  expect(user.router.state.location.search).toBe("?view=observatory");
+  expect(fireEvent.keyDown(screen.getByRole("button", { name: "Close" }), { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(surface(), { key: "ArrowLeft", repeat: true })).toBe(true); // but the planet goes on turning
+});
+
+it("does not go straight back in when Enter is pressed twice on Close", async () => {
+  const user = renderStage({ loadScene: loadsScene() });
+  const longer = () => new Promise(resolve => setTimeout(resolve, 450)); // than the two halves of a double press
+  await user.click(enterButton());
+  await screen.findByText("Fake scene");
+  await longer();
+  act(() => screen.getByRole("button", { name: "Close" }).focus());
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(enterButton()).toHaveFocus());
+  await user.keyboard("{Enter}"); // the second press now lands on Enter observatory
+  await pause();
+  expect(user.router.state.location.search).toBe("");
+  await longer();
+  await user.keyboard("{Enter}"); // meant this time
+  expect(user.router.state.location.search).toBe("?view=observatory");
 });

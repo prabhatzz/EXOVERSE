@@ -1,270 +1,158 @@
-# Experience feature (F3.6)
+# Experience feature
 
-The topic page's interactive visualization: a **Launch experience** button that, on request, loads an
-illustrative 3D planet viewer. Slice 4 built the launcher; Slice 5 added the viewer.
+A topic whose experience is marked synthetic opens on its planet. The planet is the page's own opening, with the
+topic's title, labels and first values around it. **Enter observatory** brings that same planet to life where it already is:
+there is no viewer, frame or toolbar.
+
+F3.6 built the first version, a sphere in a 16:9 frame with seven buttons. The owner rejected that presentation
+on 22 December 2026 and asked for the planet and the interface to be one composition, with no visible buttons for
+turning or zooming. This document describes the version that replaced it.
 
 ## Architecture
 
 | File | Role | Bundle |
 |---|---|---|
-| `components/ExperienceLauncher.tsx` | Launch button and every state: loading, errors, fallbacks, retry, close, focus, the reserved control row | main |
-| `api.ts`, `hooks.ts`, `types.ts` | `GET /api/v1/experiences/{slug}` through TanStack Query, enabled only after Launch | main |
-| `webgl.ts` | WebGL 2 probe, run only on Launch | main |
-| `reducedMotion.ts` | `prefers-reduced-motion`: a live hook, plus a read-now function for event handlers | main |
-| `scene/PlanetViewerScene.tsx` | The lazily imported scene: R3F `<Canvas>`, OrbitControls wiring, context-loss listener, the seven buttons | scene chunk |
-| `scene/PlanetModel.tsx` | Sphere, grid and lights, declared in JSX | scene chunk |
-| `scene/viewControls.ts` | OrbitControls set-up, limits and the seven button actions (Three.js only, no React) | scene chunk |
-| `scene/graticule.ts` | Vertex positions for the latitude/longitude grid | scene chunk |
-| `assets/planet-viewer-fallback.svg` | The static illustration | own file, fetched only when shown |
+| `components/ExperienceLauncher.tsx` | The stage: poster, title and values around it, entering and leaving, every message | main |
+| `synthetic.ts` | Which experiences may have the invented planet | main |
+| `api.ts`, `hooks.ts`, `types.ts` | `GET /api/v1/experiences/{slug}` through TanStack Query, enabled only once entered | main |
+| `webgl.ts`, `lib/reducedMotion.ts` | The WebGL 2 probe (run on entering) and `prefers-reduced-motion` | main |
+| `scene/PlanetViewerScene.tsx` | The lazily imported scene: canvas, off-screen pause, Reset view and Pause motion | scene chunk |
+| `scene/viewControls.ts` | The visitor's hand on the planet: drag, wheel, pinch, tap, keys, drift, slow turn (Three.js only, no React) | scene chunk |
+| `scene/surface.ts` | Draws the invented surface on the GPU, once for each size it is needed in | scene chunk |
+| `scene/PlanetModel.tsx`, `scene/light.ts`, `scene/Backdrop.tsx` | The planet, its light, and the stars behind it | scene chunk |
+| `assets/imagined-world-{900,1600}.webp` | The poster: 39 and 86 kB | own files |
+| `styles/index.css`, "the world stage" | The layout | CSS |
+| `components/universe/` | The sky, glass, leaning words, companion and sound, shared with every page (see its README) | main |
 
-The launcher and the scene share one contract, `ExperienceSceneProps` in `types.ts`: the `experience`,
-the `controlsSlot` (the reserved row the scene renders its buttons into, through a React portal) and
-`onContextLost`.
+`features/topic/components/TopicHero.tsx` puts the topic's title, hook and first three values on the stage.
 
-### Launcher states
+### One planet, two pictures
 
-On Launch, in this order:
+The poster was taken from the scene, and the scene stands its planet where the poster is: `placePlanet` measures
+the poster's box and shifts the camera's lens to match. CSS alone therefore decides where the planet stands, at
+every width. The poster stays until the scene has drawn the same view, then fades. When text arrives and moves the
+planet's place before that, the poster glides there (`useGlidingPoster`), and never jumps.
 
-1. Reduced motion preferred (read at the moment of the click): the static illustration. Nothing is probed or loaded.
-2. No WebGL 2: the static illustration.
-3. Otherwise the viewer opens. The scene chunk import and the API request start together, and
-   "Loading visualization…" shows until both arrive.
+The stage starts at the top of the window, behind the see-through site header (`--spacing-header`), so that the
+scene has no edge below it. Its words begin under the header.
 
-Every state renders inside one 16:9 frame. While the viewer is open, the control row below the frame
-is reserved even before the scene arrives, so nothing on the page moves when the buttons appear.
-Launch and Try again move focus to Close; Close returns it to Launch.
+After changing the surface, the light or the opening view, take the poster again:
+`node scripts/capture-planet-poster.mjs` (with `npm run dev` running).
+
+### Entering
+
+The address holds the state: `?view=observatory`. Refresh keeps it, Back leaves it, and it can be shared. On
+entering, in this order:
+
+1. Reduced motion preferred, read at that moment: the poster stays, with a message. Nothing is probed or loaded.
+2. No WebGL 2: the same, with its own message.
+3. Otherwise the scene chunk and the API request start together.
+
+Focus moves to the planet, or to Close when there is no live planet. Close, Escape and Back return it to Enter
+observatory. The Escape listener is the only one outside the stage; it ignores the site's search above the page.
+
+One press is one step. Enter observatory and Close stand in for each other, so a held key, or the second half of a
+double click, would press the one that has just appeared. The stage ignores a key that repeats and a press within
+400 ms of the last step.
+
+## What the planet is, and is not
+
+It is an **artist's impression** (○, Visual Guide §14.3), and the caption says so before and after entering: the
+surface, the light and the slow turn are invented, and none of it is an observation of the topic. The owner allows this
+for the synthetic mockup planet only (28 December 2026, VIS-C12): a real object shows sourced properties.
+
+`synthetic.ts` enforces that. The API's `experienceType` must be exactly `SYNTHETIC_PLANET_VIEWER`; the launcher's own
+type accepts nothing else, so code that skips the check does not compile. Any other type, `PLANET_VIEWER` or one this
+version does not know, keeps the topic's still collection drawing, even at `?view=observatory`, and neither the poster,
+the scene nor the experience is requested. The mark is for fixtures and the local demo: the seed loader refuses it.
+
+- **Nothing in it comes from data.** `surface.ts` works the ground out from fixed random numbers. There are no
+  oceans, clouds, ice, vegetation or city lights, which would suggest something about the world.
+- The thin glow on the limb is a drawing of light, not a claim that there is an atmosphere.
+- The slow turn is not a measured rotation, and the stars are not a star chart.
+- The ticks beside the values lead to an arc around the planet and stop there. A line to a place on the ground
+  would claim a position nobody measured.
+
+The class is still a constant in the frontend. The backend's `scene_class` and poster media arrive with the M6
+migration and must replace it (`docs/EXOVERSE_STATUS_AND_DECISIONS.md`, section 6).
+
+## Moving the planet
+
+| | Turn | Zoom | Bring a place to the front | Reset |
+|---|---|---|---|---|
+| Mouse | Drag | Wheel | Click (a small ring marks the place) | Reset view |
+| Touch | Drag | Pinch | Tap | Reset view |
+| One finger, no dragging | Tap | Double tap, and again to come back | Tap | Reset view |
+| Keyboard, on the planet | Arrow keys (15°) | + and − | | R |
+
+- **No button turns or zooms the planet.** The two actions in the corner are Pause motion, which WCAG 2.2.2 requires for
+  motion that lasts, and Reset view, which appears only after the planet has been moved.
+- OrbitControls moves an unseen camera at once and the real one glides after it. That one rule smooths every kind
+  of input. Limits: distance 1.9 to 7, and 10° to 170° from the north pole.
+- With a mouse the view drifts by up to 3° across and 2° up or down (specification K3), never while dragging.
+- After four seconds at rest the planet turns by 1.4° a second.
+- **The page keeps its own scrolling.** Input is taken only around the planet; on phones, only on its disc. At a zoom
+  limit the wheel goes back to the page.
+- The planet has `role="application"`, so that screen readers pass the arrow keys on. Its name, the experience's
+  description and the legend describe it. Its focus ring is a circle around the planet.
+- Close to the ground, the breadcrumb, hook and values step back and cannot take the focus. On a wide screen the rest
+  of the words, and the site header, stand on shade.
 
 ## Rendering
 
-- `<Canvas frameloop="demand">` draws only when asked: the first frame, each camera change, and each
-  resize (R3F asks itself). There is no continuous render loop, so an idle viewer uses no GPU time and
-  there is nothing to pause when the tab is hidden.
-- The pixel ratio is capped at 2 (`dpr={[1, 2]}`) and the GPU preference is `"default"`; R3F would
-  otherwise ask for a laptop's discrete GPU.
-- `flat` turns off tone mapping, so the colours render as specified. The canvas is transparent over a
-  CSS radial gradient made from the design tokens (`surface-raised` to `void`).
-- Camera: 35° field of view, starting 5 units from the centre and 15° above the equator.
-- R3F sizes the canvas to the frame and updates the camera's aspect ratio when the frame resizes
-  (ResizeObserver), so the sphere never stretches.
+- `frameloop="demand"`: each frame asks for the next only while something moves. Paused and at rest, or off the
+  screen, nothing is drawn. The browser stops frames in a hidden tab.
+- The surface is drawn into 4096 × 2048 textures; 2048 × 1024 when the canvas is under 1200 device pixels wide, and
+  1024 × 512 without a GPU, where the full size froze the page for 6.8 s. First colour, then height, then the slopes worked out from the height. The noise reads its random numbers from a
+  small texture; hashing them in the shader took over ten seconds to compile on Direct3D.
+- **Entering must not stop the page.** Three things together keep it going, and one alone does not:
+  - the browser prepares every shader beside the page (`compileAsync`), and nothing is drawn before all are ready;
+  - the ground's shader is small, one loop for all noise and one for all craters, because Direct3D prepares a shader
+    in full at its first use and everything waits for that;
+  - the surface is drawn in strips, one a frame, while the poster stands in for it.
 
-## Sphere appearance and its limits
+  On an Intel Iris Xe the longest pause of a first visit fell from between 0.8 and 1.8 s, depending on how busy the
+  machine was, to between 0.1 and 0.4 s. After changing a shader, a material or Three.js, measure it:
+  `node scripts/measure-entry.mjs` (with `npm run dev` running).
+- Keep `args` in the scene's JSX constant. A new object there makes a new material, whose shader is prepared again.
+- Pixel ratio 1 to 2, GPU preference `"default"`.
+- When the canvas passes 1200 device pixels, either way, the surface is drawn again at the other size. The planet keeps
+  the one it has until then, so it never goes dark; a change that is overtaken by another is ended and freed.
+- R3F disposes of what is declared in JSX. The drawn textures are freed by `PlanetModel`: when the next ones have taken
+  their place, or when the scene closes.
 
-- A sphere of radius 1 (64×32 segments) with a matte, neutral material (`#5d6b80`, roughness 0.9).
-- A latitude/longitude grid: parallels and meridians every 15°, in the cyan accent at 40% opacity,
-  just above the surface. It is a coordinate grid, matching the static illustration.
-- One neutral white light fixed in the scene, plus a faint ambient light. Orbiting round shows the
-  unlit side. The light is not tinted to suggest the host star's colour.
-- **Nothing here comes from data about the planet.** There is no radius, colour, texture, terrain,
-  cloud or atmosphere, and no starfield (random stars would be an invented sky). The caption says so,
-  after the image class (Visual Guide §14.3), worded as in the static fallback: "◐ Scientific
-  visualization · Illustrative visualization. Shape only; it does not show this world's real surface,
-  colour or atmosphere."
-- Below 640 px (`sm`) the caption has its own row under the canvas, in 12 px type, and the canvas
-  takes the rest of the frame. Laid over a phone-width frame it would hide a third to two thirds of
-  the sphere. From 640 px it lies over the foot of the frame, below the sphere.
+## When something fails
 
-## Mouse and touch
-
-OrbitControls (`three/addons/controls/OrbitControls.js`) listens on the canvas.
-
-- Drag (left mouse button or one finger) rotates; the wheel or a pinch zooms.
-- Pan is off: right-drag, Shift- or Ctrl-drag and two-finger panning do nothing, so the sphere stays centred.
-- Damping (inertia) and auto-rotate are off. Each input moves the camera once and asks for one
-  frame; nothing keeps moving after release.
-- Limits: distance 2.5 to 10, and 10° to 170° from the north pole, so the camera never flips over a pole.
-
-## The seven controls
-
-They sit in the reserved row below the frame, in a group named "View controls" that is described by
-the hint "Drag to rotate · scroll or pinch to zoom".
-
-| Button | Effect |
-|---|---|
-| Rotate left, Rotate right | 15° around the vertical axis, in the same direction as a drag that way |
-| Rotate up, Rotate down | 15° around the horizontal axis, stopping at the pole limits |
-| Zoom in, Zoom out | Distance × 0.8 or ÷ 0.8, stopping at the distance limits |
-| Reset view | Back to the starting view |
-
-The buttons call OrbitControls' public `rotateLeft`, `rotateUp`, `dollyIn`, `dollyOut` and `reset`,
-so the same limits apply to them as to the pointer. Each is a 44×44 px `<button type="button">`: the
-arrow symbol is `aria-hidden`, the accessible name is visually hidden text, and `title` gives the same
-name as a tooltip.
-
-The row's reserved height matches its layout:
-
-| Viewport | Layout | Reserved height |
+| Situation | Message | Try again |
 |---|---|---|
-| Under 358 px | Hint above two rows of buttons (seven buttons plus page padding no longer fit in one) | 124 px |
-| 358 to 767 px | Hint above one row | 72 px |
-| 768 px and up | Hint and buttons side by side | 44 px |
+| API 404 | No longer available | No |
+| API 5xx or network failure, after the shared retries | Couldn't be loaded | Refetches |
+| The scene chunk fails to load, or the scene throws | The interactive view couldn't be loaded | Imports it again |
+| WebGL context lost | The interactive view stopped working | Builds a new scene |
 
-If the buttons, gaps or hint change size, update these heights in `ExperienceLauncher.tsx` too.
-
-## Keyboard accessibility
-
-- Tab reaches the seven buttons in order; Enter and Space activate them. The focus ring is the global
-  `:focus-visible` outline (2 px, ice).
-- There are no keyboard shortcuts. OrbitControls' own key handling is not enabled
-  (`listenToKeyEvents` is never called), and our code adds no key listener to the window or document.
-  OrbitControls itself adds one passive key listener to the document to notice the Control key during
-  wheel zooms. It never cancels the key event and is removed on dispose.
-- The canvas wrapper has `role="img"` and a name that describes the sphere and points to the controls.
-  The experience's description, when it has one, becomes its accessible description.
-
-## Reduced motion
-
-This follows the Blueprint v0.3 fallback table: when the visitor prefers reduced motion, the static
-illustration replaces the interactive viewer. There is no partial mode such as slower rotation.
-
-- **At Launch** the preference is read at the moment of the click (`prefersReducedMotion()`), because
-  the browser reports a changed setting a frame later. The static illustration shows with an
-  explanatory message, and nothing is probed, imported or requested.
-- **While the viewer is open** `usePrefersReducedMotion()` follows the setting live. Turning reduced
-  motion on replaces the viewer with the static illustration: the scene unmounts and its GPU resources
-  are released. Turning it off brings the viewer back.
-- **If the visitor launched with reduced motion on** and then turns it off, the static illustration
-  stays until they close and launch again. 3D content only ever starts downloading from a Launch click.
-
-## WebGL failure and fallback
-
-| Situation | Shown in the frame | Try again |
-|---|---|---|
-| No WebGL 2 at Launch | Static illustration, "WebGL 2 isn't available" | No |
-| API 404 | Static illustration, "no longer available" | No |
-| API 5xx or network failure, after the two shared retries | Static illustration, "couldn't be loaded" | Refetches |
-| Scene chunk fails to import, or the scene throws while rendering | Static illustration, "The interactive view couldn't be loaded." | Re-imports |
-| WebGL context lost | Static illustration, "The interactive view stopped working." | Builds a new scene and context; the experience is not refetched |
-
-**On phones.** Below 640 px (`sm`) the frame is only 160 to 360 px tall. The fallback tightens there:
-smaller padding and gaps, a 12 px caption and a 14 px message. The illustration takes whatever height
-is left: about 20 to 27 px at 320 px, 42 to 50 px at 360 px and 50 to 78 px at 375 px. The caption,
-message and Try again (still 44 px tall) always fit. If they still overflow, for example with enlarged
-text, "safe" centring (`justify-center-safe`) starts the content at the top instead of cutting off both
-ends, and the frame scrolls. From 640 px the layout is unchanged.
-
-**Context loss.** The browser can take a WebGL context away at any time, for example after a GPU
-reset or when too many contexts are open. The scene listens for `webglcontextlost` on its canvas and
-calls `onContextLost`. The launcher then marks the scene as lost and renders the fallback. This is an
-explicit React state, not an error thrown from an event handler. The listener is a layout effect in
-the component that renders `<Canvas>`, so React removes it before R3F starts its teardown, which
-forces a context loss of its own whenever the viewer closes.
-
-## Resource lifecycle
-
-| Resource | Owner | Released |
-|---|---|---|
-| Renderer and its WebGL context | R3F | On unmount: `renderer.dispose()` then `forceContextLoss()` |
-| Sphere and grid geometries, materials, lights | R3F (declared in JSX) | On unmount, by R3F. Never dispose of them by hand: that would free them twice |
-| Grid vertex array | Module constant (a plain `Float32Array`, no GPU memory) | Not needed; the GPU buffer belongs to the geometry |
-| OrbitControls and its listeners | `ViewRig` effect | `controls.dispose()` in its cleanup |
-| OrbitControls `change` → redraw listener | `ViewRig` effect | Removed in its cleanup |
-| `webglcontextlost` listener | `PlanetViewerScene` layout effect | Removed in its cleanup |
-| R3F's pointer-event listeners | R3F | On unmount |
-| Media-query listener | `usePrefersReducedMotion` | When the launcher unmounts |
-
-There are no textures, timers or animation loops of our own.
-
-## Lazy loading
-
-- The launcher calls `import("../scene/PlanetViewerScene")` only on Launch, and Vite emits the scene,
-  Three.js and R3F as one chunk. The main bundle reaches `scene/` only through that dynamic import;
-  `ExperienceSceneProps` is a type-only import.
-- The fallback SVG is its own file (`?no-inline`), fetched only when a fallback is shown.
-- Sizes from `npm run build` at Slice 5 (12 December 2026):
-
-  | Output | Raw | Gzip | Change from Slice 4 |
-  |---|---|---|---|
-  | Main JS | 372.32 kB | 116.89 kB | +1.37 kB raw, +0.49 kB gzip |
-  | CSS | 20.94 kB | 5.04 kB | +2.08 kB raw, +0.44 kB gzip |
-  | Scene chunk | 941.26 kB | 247.82 kB | Was a 0.39 kB placeholder |
-
-  Of the scene chunk, Three.js is about 762 kB raw (188 kB gzip), measured in a build that split it
-  out. R3F and its dependencies are about 175 kB, and the scene code about 4 kB.
-- Vite warns that the scene chunk is over 500 kB. That is expected, and the warning is left visible:
-  the chunk is lazy and loads only on Launch. R3F registers the whole Three.js namespace as JSX
-  elements, so Three.js cannot be tree-shaken through `<Canvas>`. Trimming it is M6 work.
+The poster, the title and the values stay in all of them.
 
 ## Local demo (development only)
 
-Until approved experiences are published, `npm run dev` serves the real launcher and viewer with
-clearly synthetic details at `/dev/planet-viewer-demo` (`src/dev/`). It is reached by URL only, with no
-link from the navigation or home page. It needs no backend data: the synthetic details are pre-filled in
-the demo's own query client, so no API request is made and the app's cache and the database are not
-touched. It shows a "Demo · Synthetic" label and no evidence badge (`showEvidence={false}`), since it makes
-no scientific claim. The route is guarded by a literal `import.meta.env.DEV` in `app/router.tsx`, so a
-production build contains neither the route nor the page (checked by searching `dist`). Delete
-`src/dev/`, the route and `showEvidence` once real experiences can be reached from topic pages.
+`npm run dev` serves the same stage with clearly synthetic details at `/dev/planet-viewer-demo` (`src/dev/`). It
+makes no API request and shows no evidence label. A production build contains neither the route nor the page.
 
-## Tests and verification
+## Tests
 
-Vitest and React Testing Library, in jsdom:
-
-- `scene/viewControls.test.ts` runs real OrbitControls on a real camera. It covers the configuration,
-  each rotate button against a real drag in that direction, the pole and distance limits (buttons and
-  wheel), no pan, an exact reset, and that a disposed controller ignores input.
-- `scene/graticule.test.ts` checks the grid's points and counts.
-- `scene/PlanetViewerScene.test.tsx` replaces R3F with a stand-in canvas, because jsdom has no WebGL.
-  The OrbitControls, camera, buttons and listeners are real. It covers the canvas configuration and
-  labels; the seven named controls rendered into the slot; Tab, Enter and Space; no shortcuts; drag and
-  wheel wiring; context-loss reporting; and cleanup. On unmount, every listener added to a canvas, the
-  document or the window must be removed, and repeated opening and closing must not accumulate any.
-- `reducedMotion.test.ts` checks the live preference and its listener cleanup.
-- `components/ExperienceLauncher.test.tsx` keeps every Slice 4 test and adds the reserved row, reduced
-  motion (at Launch, read at the click, and switched on and off while open), context loss with retry,
-  and the open viewer's caption (its image class and wording, and the layout classes that keep it off
-  the sphere on phones).
-
-These tests do not draw pixels and prove nothing about GPU behaviour.
-
-**Real-browser smoke check (manual, Slice 5).** Headless Chrome with software WebGL (SwiftShader),
-driven over the DevTools Protocol with a throwaway harness that is not committed, confirmed:
-
-- the scene renders on WebGL 2;
-- the canvas follows its frame on resize (desktop width, a shrinking container, and 375 px at 2× pixel ratio);
-- a real drag and the wheel move the camera, and Tab shows the focus ring;
-- 20 close and reopen cycles left no extra document listeners and raised no "too many WebGL contexts" warning;
-- a real context loss shows the fallback, and Try again recovers;
-- the context-loss, reduced-motion and no-WebGL fallbacks fit unclipped at 320, 360, 375 and 414 px,
-  and are unclipped at 640, 768 and 1280 px, where 640 px measured identical to before; with 150% text at 320 px the fallback scrolls,
-  and Try again stays reachable and works;
-- reduced motion works at Launch and while the viewer is open;
-- the control row's height equals its reserved height at every width from 320 to 1280 px;
-- in portrait, the caption covers none of the sphere at any width from 320 to 1280 px, the frame
-  stays 16:9, and the canvas follows when the window is resized across 640 px while the viewer is
-  open. At 320, 360 and 375 px the sphere is about 67, 81 and 87 px across.
-
-**Still to check in Slice 6, in real browsers:** rendering on real GPUs; mouse drag and wheel on real
-hardware; touch rotate and pinch on real phones and tablets; resizing and orientation changes; repeated
-launch and close watching GPU memory; screen readers (NVDA, VoiceOver); and the browser matrix
-(Chrome, Edge, Firefox, Safari on macOS and iOS).
+- `scene/surface.test.ts`: the surface waits for its shaders, is drawn in strips, and leaves nothing behind when it is
+  ended early.
+- `scene/PlanetModel.test.tsx`: the planet keeps its surface until the next one is ready, through quick changes, failures
+  and closing.
+- `scene/viewControls.test.ts`: real OrbitControls and a real camera. Placement, every input, limits, disposal.
+- `scene/PlanetViewerScene.test.tsx`: the scene with a stand-in canvas. The only buttons, pause, off-screen, clean-up.
+- `components/ExperienceLauncher.test.tsx`: nothing before entering, focus, Escape, held keys, address, every failure.
+- `pages/TopicPage.test.tsx` and `e2e/experience.spec.ts`: TRAPPIST-1e never gets the invented planet.
+- `e2e/experience.spec.ts`: a real browser, a real WebGL 2 context (software) and the real backend.
 
 ## Known limitations
 
-- Over the viewer, the wheel zooms instead of scrolling the page, and on touch screens a drag that
-  starts on the viewer rotates instead of scrolling (OrbitControls sets `touch-action: none`). The page
-  still scrolls outside the frame, and Close removes the viewer.
-- R3F 9.8.2 with Three.js 0.187 logs "THREE.Clock: This module has been deprecated" on each launch,
-  from R3F's internal clock. It is harmless and should go away with an R3F release that uses
-  `THREE.Timer`.
-- After a context loss, Three.js warns "WEBGL_lose_context extension not supported" when R3F tears
-  down the already-lost context. This is harmless.
-- On a phone held sideways (measured at 640, 740 and 800 × 360 px) the frame is capped at 70% of the
-  window's height, so the overlaid caption covers the lowest 8% of the sphere. At 320 px the evidence
-  badge touches the top-left edge of the sphere by about 5 px, as it did before the caption change.
-- The sphere is generic: the experience API carries no scene configuration, and every experience type
-  gets the planet scene. The `experience_type` vocabulary is not defined yet.
-- It has been verified only with software WebGL; there is no device or browser matrix yet.
-
-## Deferred
-
-**M6:** pausing when off-screen or hidden (not needed while rendering is on demand and nothing
-animates), quality tiers and low-power detection, a device test matrix and frame budget, the v0.3
-arrow/+/−/R keyboard shortcuts if they are still wanted, a visible information panel, scene
-configuration from the API (naming the reference for any value used), real models and textures (GLB,
-Draco), trimming Three.js, refining wheel and touch gestures, the black-hole visualization and the
-Experiences gallery.
-
-**M7:** the polish and accessibility review, and the cinematic homepage (parallax, scroll-driven
-travel, ambience, interface sounds and a sound toggle). The viewer does not constrain any of these: it
-lives in its own lazy chunk, renders into its own canvas only while open, and takes over no
-application-wide pointer, scroll, keyboard or audio behaviour.
+- A real world has no interactive view yet: how to show one is an open owner decision.
+- Every synthetic experience shows the same imagined world: the API carries no scene settings until M6.
+- Not yet tried on real phones, in Safari or Firefox, or with a screen reader.
+- R3F 9.8.2 logs "THREE.Clock: This module has been deprecated" when the scene opens. It is harmless.
+- `scene/graticule.ts` and `assets/planet-viewer-fallback.svg` belong to the first version and are no longer used.

@@ -3,13 +3,22 @@ import type { Citation, KeyProperty } from "./types";
 // Significant digits (not decimal places) keep tiny nonzero values visible.
 const decimal = new Intl.NumberFormat("en", { useGrouping: false, maximumSignificantDigits: 21 });
 
-export function formatMeasurement(p: Pick<KeyProperty, "value" | "valueText" | "unit" | "limit" | "uncertainty">) {
+/** The value alone, with its bound when it is an upper or lower limit. */
+export function formatValue(p: Pick<KeyProperty, "value" | "valueText" | "limit">) {
   const bound = p.limit === "UPPER" ? "<" : p.limit === "LOWER" ? ">" : "";
-  const value = p.value === null ? p.valueText : decimal.format(p.value);
-  const { plus, minus } = p.uncertainty ?? { plus: null, minus: null };
-  const uncertainty = plus !== null && plus === minus ? `±${decimal.format(plus)}` :
+  return [bound, p.value === null ? p.valueText : decimal.format(p.value)].filter(Boolean).join(" ");
+}
+
+/** The stored uncertainty; empty when none is stored. */
+export function formatUncertainty(uncertainty: KeyProperty["uncertainty"]) {
+  const { plus, minus } = uncertainty ?? { plus: null, minus: null };
+  return plus !== null && plus === minus ? `±${decimal.format(plus)}` :
     [plus !== null && `+${decimal.format(plus)}`, minus !== null && `−${decimal.format(minus)}`].filter(Boolean).join("/");
-  return [bound, value, uncertainty, p.unit].filter(Boolean).join(" ");
+}
+
+/** Value, uncertainty and unit on one line. */
+export function formatMeasurement(p: Pick<KeyProperty, "value" | "valueText" | "unit" | "limit" | "uncertainty">) {
+  return [formatValue(p), formatUncertainty(p.uncertainty), p.unit].filter(Boolean).join(" ");
 }
 
 export function citationUrl(ref: Pick<Citation, "url" | "doi" | "arxivId">): string | null {

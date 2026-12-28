@@ -1,10 +1,11 @@
-import type { ExperienceDetail, ExperienceSummary } from "../features/experience/types";
+import { SYNTHETIC_PLANET, type SyntheticPlanetSummary } from "../features/experience/synthetic";
+import type { ExperienceDetail } from "../features/experience/types";
 
 /** Clearly synthetic test data; none of it is scientific content or application seed data. */
-export const experienceSummary: ExperienceSummary = {
+export const experienceSummary: SyntheticPlanetSummary = {
   slug: "synthetic-experience",
   title: "Synthetic experience",
-  experienceType: "PLANET_VIEWER",
+  experienceType: SYNTHETIC_PLANET,
 };
 
 export const experienceDetail: ExperienceDetail = {
