@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { routes } from "../../../app/router";
 import { server } from "../../../test/msw/server";
 import { emptyRelated, makeTopic } from "../../../test/topicFixtures";
@@ -109,6 +109,56 @@ describe("TopicSearch results and states", () => {
 
     expect(await screen.findByText("Searching…")).toBeInTheDocument();
     expect(await screen.findByText("No matching topics found.")).toBeInTheDocument();
+    // Blueprint v0.3 section 8, "Empty search": a friendly message plus suggested searches.
+    const suggestions = screen.getByRole("list", { name: "Suggested searches" });
+    expect(within(suggestions).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["habitable exoplanets", "/explore?q=habitable+exoplanets"],
+      ["black holes", "/explore?q=black+holes"],
+    ]);
+  });
+
+  it("says the listbox is expanded only while there are options to choose from", async () => {
+    server.use(searchHandler([]));
+    const { user } = renderApp();
+
+    await user.type(combobox(), "zzzz");
+    await screen.findByText("No matching topics found.");
+
+    expect(combobox()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("links to every result on the Explore page when more topics match than the list shows", async () => {
+    server.use(
+      http.get(SEARCH_URL, () => HttpResponse.json({ ...makePage([alpha, beta]), totalItems: 12, totalPages: 2 })),
+      http.get("*/api/v1/topics", () => HttpResponse.json(makePage([]))),
+    );
+    const { router, user } = renderApp();
+
+    await user.type(combobox(), " world ");
+    await screen.findByRole("option", { name: /Alpha World/ });
+    await user.tab();
+    const all = screen.getByRole("link", { name: "See all 12 results" });
+    expect(all).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(router.state.location.pathname + router.state.location.search).toBe("/explore?q=world");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(combobox()).toHaveValue("");
+  });
+
+  it("offers no link to more results when the list already shows them all", async () => {
+    server.use(searchHandler([alpha, beta]));
+    const { user } = renderApp();
+
+    await user.type(combobox(), "world");
+    await screen.findByRole("option", { name: /Alpha World/ });
+
+    expect(screen.queryByRole("link", { name: /See all/ })).not.toBeInTheDocument();
+  });
+
+  it("names its search landmark, so it can be told apart from the Explore page's search", () => {
+    renderApp();
+    expect(screen.getByRole("search", { name: "Site" })).toContainElement(combobox());
   });
 
   it("shows an error state for a server failure and recovers with Try again", async () => {
@@ -213,6 +263,23 @@ describe("TopicSearch keyboard and navigation", () => {
     await user.keyboard("{Enter}");
 
     expect(router.state.location.pathname).toBe("/topic/beta-world");
+  });
+
+  it("scrolls the option highlighted by the keyboard into view, but never moves the list under the mouse", async () => {
+    server.use(searchHandler([alpha, beta]));
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrollIntoView.mockRestore());
+    const { user } = renderApp();
+    await user.type(combobox(), "world");
+    const betaOption = await screen.findByRole("option", { name: /Beta World/ });
+
+    await user.hover(betaOption);
+    expect(betaOption).toHaveAttribute("aria-selected", "true");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    await user.keyboard("{ArrowUp}");
+    expect(scrollIntoView.mock.contexts).toEqual([screen.getByRole("option", { name: /Alpha World/ })]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   });
 
   it("clicking a suggestion navigates to its topic route", async () => {

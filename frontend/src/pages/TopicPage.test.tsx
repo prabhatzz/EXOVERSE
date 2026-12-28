@@ -129,6 +129,9 @@ it.each(["bad_slug", "absent"])("renders not-found for %s without fetching relat
   }), http.get(relatedUrl, () => { relatedCalls++; return HttpResponse.json(related); }));
   open(slug);
   expect(await screen.findByRole("heading", { name: "Topic not found" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Topic not found" })).toHaveFocus();
+  // Blueprint v0.3 section 8, "404 topic": a themed not-found with a link back to Explore.
+  expect(screen.getByRole("link", { name: "Explore all topics" })).toHaveAttribute("href", "/explore");
   expect(screen.getByRole("link", { name: /back to home/i })).toHaveAttribute("href", "/");
   expect(detailCalls).toBe(slug === "absent" ? 1 : 0);
   expect(relatedCalls).toBe(0);
@@ -143,6 +146,7 @@ it.each(["proxy 404", "server", "network"])("distinguishes %s failure from not-f
   }), emptyRelated);
   const user = open();
   await screen.findByRole("alert");
+  expect(screen.getByRole("heading", { name: "Topic unavailable" })).toHaveFocus();
   expect(calls).toBe(failure === "proxy 404" ? 1 : 3);
   recovered = true;
   await user.click(screen.getByRole("button", { name: /try again/i }));

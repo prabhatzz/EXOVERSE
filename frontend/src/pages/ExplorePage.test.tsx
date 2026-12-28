@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { routes } from "../app/router";
 import type { CategoriesDto } from "../features/categories/types";
 import type { TopicSearchItem, TopicSearchPage } from "../features/search/types";
@@ -173,6 +173,27 @@ it("announces loading, then shows an error with a working retry", async () => {
   await user.click(within(alert).getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("link", { name: "Retried 1" })).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("says how many topics the list has in all, not just on this page", async () => {
+  topics(() => pageOf(worlds("Counted", 20), 0, 45));
+  const user = open("/explore");
+  expect(await screen.findByText("45 topics")).toBeVisible();
+
+  topics(() => pageOf(worlds("Single", 1)));
+  await user.router.navigate("/explore?category=syn-single");
+  expect(await screen.findByText("1 topic")).toBeVisible();
+});
+
+it("moves focus to the heading without scrolling, so going Back keeps the restored position", async () => {
+  topics(() => pageOf(worlds("Synthetic", 2)));
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  onTestFinished(() => focus.mockRestore());
+  open("/explore");
+  const heading = screen.getByRole("heading", { level: 1, name: "Explore" });
+  expect(heading).toHaveFocus();
+  expect(focus.mock.calls[focus.mock.contexts.indexOf(heading)]).toEqual([{ preventScroll: true }]);
+  await screen.findByRole("link", { name: "Synthetic 1" });
 });
 
 it("says so when no topic is published yet", async () => {
@@ -589,8 +610,18 @@ it("says so when nothing matches", async () => {
   searchResults(() => pageOf([]));
   open("/explore?q=zzz");
   expect(await screen.findByText("No published topics match “zzz”.")).toBeVisible();
+  const suggestions = screen.getByRole("list", { name: "Suggested searches" });
+  expect(within(suggestions).getAllByRole("link").map(link => link.getAttribute("href")))
+    .toEqual(["/explore?q=habitable+exoplanets", "/explore?q=black+holes"]);
   expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
   expect(screen.queryByRole("list", { name: "Topics" })).not.toBeInTheDocument();
+});
+
+it("does not suggest the search that has just found nothing", async () => {
+  searchResults(() => pageOf([]));
+  open("/explore?q=Black+Holes");
+  const suggestions = await screen.findByRole("list", { name: "Suggested searches" });
+  expect(within(suggestions).getAllByRole("link").map(link => link.textContent)).toEqual(["habitable exoplanets"]);
 });
 
 it("goes Back to the filtered list and Forward to the search, with the box following the URL", async () => {

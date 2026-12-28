@@ -19,6 +19,10 @@ import { runSql } from "./db";
  * World. Its title and description say it is a fixture; the viewer itself shows a plain sphere and uses
  * no data from the row.
  *
+ * Measurements journey: two properties on World, whose names say they are fixtures. One has a published primary
+ * value, a published alternate and a DRAFT value; the other a text value. The numbers are made up, in a made-up
+ * unit, and describe nothing real.
+ *
  * Visibility journey (M4: no unpublished topic is reachable): a DRAFT and a RETIRED topic in the synthetic
  * collection, each with an alias. Their names and aliases share the words "Quarantined" and "Veiled", which
  * no published topic uses, so a search for them must find nothing. Their descriptions do say "fixture", so
@@ -32,6 +36,8 @@ setup("load the synthetic journey fixture", () => {
     DELETE FROM experience;
     DELETE FROM topic_relationship;
     DELETE FROM relationship_type;
+    DELETE FROM topic_measurement;
+    DELETE FROM property_definition;
     DELETE FROM topic;
     DELETE FROM source;
     DELETE FROM category;
@@ -97,6 +103,24 @@ setup("load the synthetic journey fixture", () => {
       JOIN topic a ON a.slug = edge.a_slug
       JOIN topic b ON b.slug = edge.b_slug
       JOIN relationship_type rt ON rt.code = 'E2E_SYNTHETIC'
+      JOIN source s ON s.url = 'https://example.invalid/e2e-source';
+    INSERT INTO property_definition (property_key, label, canonical_unit, value_type, display_order) VALUES
+      ('e2e_fixture_number', 'Fixture number', 'fixture units', 'NUMBER', 1),
+      ('e2e_fixture_text', 'Fixture text', NULL, 'TEXT', 2);
+    INSERT INTO topic_measurement (topic_id, property_id, value_number, value_text, unit, uncertainty_plus, uncertainty_minus,
+                                   value_kind, evidence_label, source_id, verification_status, publication_status, is_primary,
+                                   measurement_hash, published_at)
+      SELECT t.id, p.id, m.number_value, m.text_value, p.canonical_unit, m.plus, m.minus, m.kind, m.evidence, s.id,
+             m.verification, m.publication, m.is_primary, SHA2(CONCAT('e2e-', m.name), 256),
+             IF(m.publication = 'PUBLISHED', '2026-01-01', NULL)
+      FROM (SELECT 'primary' AS name, 'e2e_fixture_number' AS property_key, 12.5 AS number_value, NULL AS text_value,
+                   0.5 AS plus, 0.25 AS minus, 'DERIVED' AS kind, 'ESTABLISHED' AS evidence,
+                   'VERIFIED' AS verification, 'PUBLISHED' AS publication, TRUE AS is_primary
+            UNION ALL SELECT 'alternate', 'e2e_fixture_number', 13.75, NULL, NULL, NULL, 'ESTIMATED', 'THEORETICAL', 'VERIFIED', 'PUBLISHED', FALSE
+            UNION ALL SELECT 'draft', 'e2e_fixture_number', 98.75, NULL, NULL, NULL, 'ESTIMATED', 'THEORETICAL', 'UNVERIFIED', 'DRAFT', FALSE
+            UNION ALL SELECT 'text', 'e2e_fixture_text', NULL, 'Fixture class', NULL, NULL, 'ESTIMATED', 'HYPOTHESIS', 'VERIFIED', 'PUBLISHED', TRUE) AS m
+      JOIN topic t ON t.slug = 'e2e-synthetic-world'
+      JOIN property_definition p ON p.property_key = m.property_key
       JOIN source s ON s.url = 'https://example.invalid/e2e-source';
     INSERT INTO experience (slug, title, experience_type, evidence_label, description, publication_status) VALUES
       ('e2e-synthetic-planet-viewer', 'Synthetic E2E Planet Viewer', 'PLANET_VIEWER', 'THEORETICAL',

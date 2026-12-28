@@ -1,9 +1,11 @@
-import { useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
-import { useNavigate } from "react-router";
-import { MAX_QUERY_LENGTH } from "../api/searchTopics";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { Link, useNavigate } from "react-router";
+import { MAX_QUERY_LENGTH, normalizeQuery } from "../api/searchTopics";
 import { useTopicSearch } from "../hooks/useTopicSearch";
 import type { TopicSearchItem } from "../types";
-import { EVIDENCE_LABEL_TEXT } from "../../../lib/scientificLabels";
+import { EVIDENCE_LABEL_TEXT, RESEARCH_STATUS_TEXT } from "../../../lib/scientificLabels";
+import { searchHref } from "../../explore/url";
+import { SuggestedSearches } from "./SuggestedSearches";
 
 /** Search box with a suggestions dropdown, implemented as an ARIA combobox with a listbox popup. */
 export function TopicSearch() {
@@ -16,16 +18,29 @@ export function TopicSearch() {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const activeOption = useRef<HTMLLIElement>(null);
+  const movedByKeyboard = useRef(false);
 
   const { state, retry } = useTopicSearch(text);
   const items = state.kind === "results" ? state.items : [];
   const showOptions = open && state.kind === "results";
   const showPanel = open && state.kind !== "idle";
 
-  function select(item: TopicSearchItem) {
+  // The list scrolls, so an option reached with the arrow keys may be out of sight. The mouse only reaches
+  // options that are already visible; scrolling for it would move the list away from under the pointer.
+  useEffect(() => {
+    if (movedByKeyboard.current) activeOption.current?.scrollIntoView({ block: "nearest" });
+    movedByKeyboard.current = false;
+  }, [activeIndex]);
+
+  function reset() {
     setOpen(false);
     setActiveIndex(-1);
     setText("");
+  }
+
+  function select(item: TopicSearchItem) {
+    reset();
     void navigate(`/topic/${encodeURIComponent(item.slug)}`);
   }
 
@@ -41,12 +56,14 @@ export function TopicSearch() {
         if (items.length === 0) return;
         event.preventDefault();
         setOpen(true);
+        movedByKeyboard.current = true;
         setActiveIndex((index) => (index + 1) % items.length);
         break;
       case "ArrowUp":
         if (items.length === 0) return;
         event.preventDefault();
         setOpen(true);
+        movedByKeyboard.current = true;
         setActiveIndex((index) => (index <= 0 ? items.length - 1 : index - 1));
         break;
       case "Enter": {
@@ -82,6 +99,7 @@ export function TopicSearch() {
     <div
       ref={rootRef}
       role="search"
+      aria-label="Site"
       className="relative w-full max-w-md"
       onBlur={(event) => {
         if (!rootRef.current?.contains(event.relatedTarget)) setOpen(false);
@@ -97,7 +115,7 @@ export function TopicSearch() {
         autoComplete="off"
         spellCheck={false}
         placeholder="Search worlds and topics"
-        aria-expanded={showPanel}
+        aria-expanded={showOptions}
         aria-controls={listboxId}
         aria-autocomplete="list"
         aria-activedescendant={showOptions && activeIndex >= 0 ? optionId(activeIndex) : undefined}
@@ -105,7 +123,7 @@ export function TopicSearch() {
         onChange={handleChange}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
-        className="w-full rounded-full border border-white/15 bg-surface px-4 py-2 text-starlight placeholder:text-dim"
+        className="w-full rounded-full border border-dim bg-surface px-4 min-h-11 text-starlight placeholder:text-dim"
       />
 
       <div role="status" className="sr-only">
@@ -113,8 +131,9 @@ export function TopicSearch() {
       </div>
 
       <div
-        hidden={!showPanel || state.kind === "results"}
-        // Keep focus in the input when the pointer is used inside the panel.
+        hidden={!showPanel}
+        // Keeps focus in the input when the pointer is used inside the panel. Without this the input's blur
+        // closes the panel before the click lands, so a mouse click never selected anything.
         onMouseDown={(event) => event.preventDefault()}
         className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-white/10 bg-surface-raised shadow-xl"
       >
@@ -122,62 +141,70 @@ export function TopicSearch() {
         {state.kind === "tooLong" && (
           <p className="px-4 py-3 text-mist">Search terms can be up to {MAX_QUERY_LENGTH} characters.</p>
         )}
-        {state.kind === "empty" && <p className="px-4 py-3 text-mist">No matching topics found.</p>}
+        {state.kind === "empty" && (
+          <div className="px-4 py-3">
+            <p className="mb-3 text-mist">No matching topics found.</p>
+            <SuggestedSearches terms={normalizeQuery(text)} onChoose={reset} />
+          </div>
+        )}
         {state.kind === "error" && (
           <div role="alert" className="flex items-center justify-between gap-3 px-4 py-3 text-mist">
             <span>Search is unavailable right now.</span>
             <button
               type="button"
               onClick={retry}
-              className="rounded-full border border-ice px-3 py-1 text-ice hover:bg-ice/10"
+              className="min-h-11 rounded-full border border-ice px-3 text-ice hover:bg-ice/10"
             >
               Try again
             </button>
           </div>
         )}
-      </div>
 
-      {/* Always mounted so aria-controls always resolves, even when the dropdown is closed. */}
-      <ul
-        id={listboxId}
-        role="listbox"
-        aria-label="Topic suggestions"
-        // Keeps focus in the input when a suggestion is pressed. Without this the input's blur closes
-        // and hides the list before the click lands, so a mouse click never selected anything.
-        onMouseDown={(event) => event.preventDefault()}
-        hidden={!showOptions}
-        className={
-          showOptions
-            ? "absolute left-0 right-0 top-full z-20 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-white/10 bg-surface-raised shadow-xl"
-            : undefined
-        }
-      >
-        {items.map((item, index) => (
-          <li
-            key={item.slug}
-            id={optionId(index)}
-            role="option"
-            aria-selected={index === activeIndex}
-            onClick={() => select(item)}
-            onMouseMove={() => setActiveIndex(index)}
-            className={`cursor-pointer px-4 py-3 ${index === activeIndex ? "bg-ice/15 outline outline-2 -outline-offset-2 outline-ice" : ""}`}
-          >
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-medium text-starlight">{item.name}</span>
-              <span className="text-sm text-mist">{item.category.name}</span>
-            </span>
-            {item.hook && <span className="mt-1 block text-sm text-mist">{item.hook}</span>}
-            <span className="mt-1 flex flex-wrap gap-2 text-xs text-mist">
-              <span className="rounded border border-white/20 px-1.5 py-0.5">
-                {EVIDENCE_LABEL_TEXT[item.evidenceLabel]}
+        {/* Always mounted so aria-controls always resolves, even when there is nothing to choose from. */}
+        <ul
+          id={listboxId}
+          role="listbox"
+          aria-label="Topic suggestions"
+          hidden={!showOptions}
+          className={showOptions ? "max-h-80 overflow-y-auto" : undefined}
+        >
+          {items.map((item, index) => (
+            <li
+              key={item.slug}
+              id={optionId(index)}
+              ref={index === activeIndex ? activeOption : undefined}
+              role="option"
+              aria-selected={index === activeIndex}
+              onClick={() => select(item)}
+              onMouseMove={() => setActiveIndex(index)}
+              className={`cursor-pointer px-4 py-3 ${index === activeIndex ? "bg-ice/15 outline outline-2 -outline-offset-2 outline-ice" : ""}`}
+            >
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-medium text-starlight">{item.name}</span>
+                <span className="text-sm text-mist">{item.category.name}</span>
               </span>
-              {item.researchStatus === "UNDER_INVESTIGATION" && (
-                <span className="rounded border border-violet/60 px-1.5 py-0.5">Under investigation</span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
+              {item.hook && <span className="mt-1 block text-sm text-mist">{item.hook}</span>}
+              <span className="mt-1 flex flex-wrap gap-2 text-xs text-mist">
+                <span className="rounded border border-white/20 px-1.5 py-0.5">
+                  {EVIDENCE_LABEL_TEXT[item.evidenceLabel]}
+                </span>
+                {item.researchStatus === "UNDER_INVESTIGATION" && (
+                  <span className="rounded border border-violet/60 px-1.5 py-0.5">{RESEARCH_STATUS_TEXT.UNDER_INVESTIGATION}</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {state.kind === "results" && state.totalItems > items.length && (
+          <Link
+            to={searchHref(normalizeQuery(text), 1)}
+            onClick={reset}
+            className="flex min-h-11 items-center border-t border-white/10 px-4 text-ice underline -outline-offset-2"
+          >
+            See all {state.totalItems} results
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

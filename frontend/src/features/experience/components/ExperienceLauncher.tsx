@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
-import { EvidenceBadge } from "../../topic/components/TopicHero";
+import { EvidenceBadge } from "../../../components/science/EvidenceBadge";
 // ?no-inline: emitted as its own file (not a data URI in the JS bundle), fetched only when the fallback renders.
 import fallbackImage from "../assets/planet-viewer-fallback.svg?no-inline";
 import { useExperience } from "../hooks";

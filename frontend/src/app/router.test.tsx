@@ -58,7 +58,8 @@ it("does not link to the demo from the home page or the navigation", async () =>
 
 it("titles an unknown page and links back to the home page", () => {
   open(false, "/no-such-page");
-  expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toHaveFocus();
+  expect(within(screen.getByRole("main")).getByRole("link", { name: "Explore all topics" })).toHaveAttribute("href", "/explore");
   expect(document.title).toBe("Page not found — Exoverse");
   expect(screen.getByRole("link", { name: "Back to the home page" })).toHaveAttribute("href", "/");
 });
@@ -73,7 +74,7 @@ it("shows a page that fails to render as an error inside the shell, without the 
   pageRoutes(appRoutes).unshift({ path: "broken", element: <Broken /> });
   const router = open(false, "/broken", appRoutes);
 
-  expect(screen.getByRole("heading", { level: 1, name: "Something went wrong" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1, name: "Something went wrong" })).toHaveFocus();
   expect(document.title).toBe("Something went wrong — Exoverse");
   expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
   expect(screen.queryByText(/Synthetic secret failure detail/)).not.toBeInTheDocument();

@@ -13,6 +13,10 @@ export function makeQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        // The API is served from this site's own origin, on the same machine in a local run, so the browser's
+        // "offline" event says nothing about it. Without this, queries pause silently until it reports online.
+        networkMode: "always",
+        refetchOnReconnect: true, // "always" would turn this off
         retry: shouldRetry,
         retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 4000),
         refetchOnWindowFocus: false,

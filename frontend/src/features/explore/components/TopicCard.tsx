@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { RESEARCH_STATUS_TEXT } from "../../../lib/scientificLabels";
 import type { TopicSearchItem } from "../../search/types";
-import { EvidenceBadge } from "../../topic/components/TopicHero";
+import { EvidenceBadge } from "../../../components/science/EvidenceBadge";
 
 /** The evidence label and the research status are separate facts from the API and are shown separately. */
 export function TopicCard({ topic }: { topic: TopicSearchItem }) {

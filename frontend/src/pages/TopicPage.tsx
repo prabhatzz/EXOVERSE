@@ -1,4 +1,5 @@
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
+import { MessageLink, MessagePage } from "../components/ui/MessagePage";
 import { ExperienceLauncher } from "../features/experience/components/ExperienceLauncher";
 import { DiscoveryTimeline } from "../features/topic/components/DiscoveryTimeline";
 import { ExploreTheScience } from "../features/topic/components/ExploreTheScience";
@@ -10,12 +11,10 @@ import { useTopic } from "../features/topic/hooks";
 export function TopicPage() {
   const { slug = "" } = useParams();
   const { query, notFound } = useTopic(slug);
-  if (notFound) return <section>
-    <title>Topic not found — Exoverse</title>
-    <h1 className="text-3xl">Topic not found</h1>
-    <p className="my-3 text-mist">There’s no published topic at this address.</p>
-    <Link to="/" className="inline-flex min-h-11 items-center text-ice underline">Back to home</Link>
-  </section>;
+  if (notFound) return <MessagePage heading="Topic not found" text="There’s no published topic at this address.">
+    <MessageLink to="/explore">Explore all topics</MessageLink>
+    <MessageLink to="/">Back to home</MessageLink>
+  </MessagePage>;
   if (query.isPending) return <div role="status" aria-busy="true">
     <title>Loading topic — Exoverse</title>
     <p className="font-mono text-sm text-mist">Loading topic…</p>
@@ -26,12 +25,11 @@ export function TopicPage() {
   </div>;
   // A failed background refetch keeps the cached topic; only show the error when there is nothing to show.
   const topic = query.data;
-  if (!topic) return <section role="alert">
-    <title>Topic unavailable — Exoverse</title>
-    <h1 className="text-3xl">Topic unavailable</h1>
-    <p className="my-3 text-mist">We couldn’t load this topic.</p>
-    <button className="min-h-11 text-ice underline" onClick={() => void query.refetch()}>Try again</button>
-  </section>;
+  if (!topic) return <div role="alert">
+    <MessagePage heading="Topic unavailable" text="We couldn’t load this topic.">
+      <button className="min-h-11 text-ice underline" onClick={() => void query.refetch()}>Try again</button>
+    </MessagePage>
+  </div>;
   return <article key={slug} className="topic-page space-y-10 wrap-anywhere">
     <title>{`${topic.name} — Exoverse`}</title>
     <TopicHero topic={topic} />

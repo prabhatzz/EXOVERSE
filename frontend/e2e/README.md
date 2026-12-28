@@ -19,6 +19,14 @@ fixture holds exactly these rows, so it cannot pass because they are missing:
   evidence label), include published topics only.
 - Neither appears in a topic's Related topics, in either direction, or in a related topic's own connections.
 
+The foundation (`foundation.spec.ts`): what component tests cannot prove, because jsdom has no layout.
+
+- A topic's measurements show value, uncertainty, unit, kind, evidence label and source; a draft value never shows.
+- Back returns to the position a list was left at.
+- Every search suggestion is visible when reached by keyboard, and a link leads to all results.
+- Data still loads after the browser reports that it is offline.
+- At phone and tablet widths no page scrolls sideways, and the search box is wide and tall enough to use.
+
 The topic page's 3D view (`experience.spec.ts`, F3.6):
 
 - Launch draws the scene in a real WebGL 2 context. Three.js, the scene chunk and the experience request
