@@ -8,8 +8,9 @@
 // unchanged on Windows, macOS and Linux. It never touches the development stack: every Compose command
 // names docker-compose.offline.yml, whose project (exoverse-offline) has its own containers and volume.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { Resolver } from "node:dns/promises";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 const HERE = import.meta.dirname;
@@ -37,6 +38,11 @@ function parseArguments(argv) {
       else options.seeds.push({ flag: SEED_KINDS[argument], directory: path.resolve(value) });
     } else fail(`unknown argument ${argument} (see OFFLINE_DEMO.md)`);
   }
+  // Relationships and experiences refer to topics, so a main bundle is always loaded before them.
+  if (options.seeds.length > 0 && !options.seeds.some((seed) => seed.flag === "--bundle")) {
+    fail("--seed-relationships and --seed-experiences need --seed-bundle: this run's database starts empty");
+  }
+  options.seeds.sort((a, b) => (b.flag === "--bundle") - (a.flag === "--bundle"));
   if (options.fixtures && !options.seeds.some((seed) => seed.flag === "--bundle")) {
     fail("--seed-fixtures applies only with --seed-bundle");
   }
@@ -48,10 +54,24 @@ function fail(message) {
   process.exit(2);
 }
 
+/** Thrown when Ctrl+C ended the command that was running, so the run stops there and still cleans up. */
+class Interrupted extends Error {}
+
+/** Without a listener Ctrl+C would end this script at once and leave the stack running. */
+let interrupted = false;
+process.on("SIGINT", () => { interrupted = true; });
+
+/** `result` is what a command that has just ended returned; without one, only Ctrl+C itself is checked. */
+function checkInterrupted({ signal, status } = {}) {
+  // 130: a program that ended itself on SIGINT (Docker, Playwright). 0xC000013A: Windows ended it on Ctrl+C.
+  if (interrupted || signal === "SIGINT" || status === 130 || status === 0xc000013a) throw new Interrupted("interrupted");
+}
+
 /** Runs a command with its output shown; returns the exit code. */
 function run(command, args, { cwd = HERE, env = {} } = {}) {
   const result = spawnSync(command, args, { cwd, env: { ...process.env, ...env }, stdio: "inherit" });
   if (result.error) throw result.error;
+  checkInterrupted(result);
   return result.status;
 }
 
@@ -59,6 +79,7 @@ function run(command, args, { cwd = HERE, env = {} } = {}) {
 function capture(command, args, { cwd = HERE, env = {} } = {}) {
   const result = spawnSync(command, args, { cwd, env: { ...process.env, ...env }, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
   if (result.error) throw result.error;
+  checkInterrupted(result);
   return { status: result.status, stdout: result.stdout };
 }
 
@@ -74,12 +95,15 @@ function record(check, status, detail = "") {
 }
 
 async function httpStatus(url, timeout = 10_000) {
+  let answer;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
-    return { status: response.status, body: await response.text() };
+    answer = { status: response.status, body: await response.text() };
   } catch (error) {
-    return { status: 0, body: String(error) };
+    answer = { status: 0, body: String(error) };
   }
+  checkInterrupted();
+  return answer;
 }
 
 /**
@@ -101,6 +125,7 @@ async function machineNetwork() {
   } catch {
     // no answer: what a disconnected machine gives
   }
+  checkInterrupted();
   return reached;
 }
 
@@ -110,8 +135,27 @@ function containerEgress(service) {
     run("docker", [...COMPOSE, "exec", "-T", service, "wget", "-q", "-T", "5", "-O", "/dev/null", url], { env: { OFFLINE_DATABASE: JOURNEY_DATABASE } }) === 0);
 }
 
-async function main() {
-  const options = parseArguments(process.argv.slice(2));
+/** What was demonstrated: without this, a saved summary could not be tied to a commit, an image or a bundle. */
+const provenance = [];
+function recordProvenance(options, images) {
+  const commit = capture("git", ["rev-parse", "HEAD"]);
+  const changes = capture("git", ["status", "--porcelain", "--untracked-files=no"]);
+  provenance.push(`run at ${new Date().toISOString()}`, commit.status !== 0 || changes.status !== 0
+    ? "checkout unknown: git failed"
+    : `checkout ${commit.stdout.trim()}${changes.stdout.trim() === "" ? "" : ", with uncommitted changes"}`);
+  for (const image of images) {
+    provenance.push(`image ${image} ${capture("docker", ["image", "inspect", "--format", "{{.Id}} created {{.Created}}", image]).stdout.trim()}`);
+  }
+  for (const seed of options.seeds) {
+    for (const name of readdirSync(seed.directory).filter((file) => file.endsWith(".json")).sort()) {
+      const sha256 = createHash("sha256").update(readFileSync(path.join(seed.directory, name))).digest("hex");
+      provenance.push(`${seed.flag.slice(2)} ${name} sha256 ${sha256}`);
+    }
+  }
+  console.log(provenance.join("\n"));
+}
+
+async function main(options) {
 
   // The merged configuration, read before anything runs: the project name guards the `down --volumes`
   // below, and the password and port follow any .env settings.
@@ -129,11 +173,14 @@ async function main() {
     if (compose(["build"], JOURNEY_DATABASE) !== 0) fail("the image build failed");
   }
   // Every image must already be on this machine: `up` below never pulls or builds.
-  for (const image of [merged.services.mysql.image, merged.services.api.image, merged.services.web.image]) {
+  const images = [merged.services.mysql.image, merged.services.api.image, merged.services.web.image];
+  for (const image of images) {
     if (capture("docker", ["image", "inspect", "--format", "{{.Id}}", image]).status !== 0) {
       fail(`image ${image} is missing: run once with --build while the network is still connected`);
     }
   }
+
+  recordProvenance(options, images);
 
   // Recorded first, before the stack exists. NOT MET is not a failure: an online run is a rehearsal.
   const machineReached = await machineNetwork();
@@ -141,6 +188,7 @@ async function main() {
     machineReached.length === 0 ? "no public address, name or DNS server answered" : `reached: ${machineReached.join(", ")}; this run is a rehearsal`);
 
   // A clean start: this project's containers and its own database volume only.
+  stackTouched = true;
   compose(["down", "--volumes", "--remove-orphans"], JOURNEY_DATABASE);
 
   if (!record("stack starts from local images with no network access", up(JOURNEY_DATABASE) === 0 ? "PASS" : "FAIL")) {
@@ -226,6 +274,7 @@ async function loadSeeds(options, appUrl) {
 
 function finish(options, appUrl) {
   console.log("\nOffline demonstration harness");
+  for (const line of provenance) console.log(`  ${line}`);
   for (const { check, status, detail } of results) console.log(`  ${status.padEnd(7)} ${check}${detail ? ` (${detail})` : ""}`);
   const failed = results.some((result) => result.status === "FAIL");
   console.log(failed ? "\nResult: FAILED" : "\nResult: all checks that ran passed");
@@ -249,4 +298,17 @@ function finish(options, appUrl) {
   process.exitCode = failed ? 1 : 0;
 }
 
-await main();
+/** True once this run has begun to replace the project's containers and volume, so there is something to remove. */
+let stackTouched = false;
+const options = parseArguments(process.argv.slice(2));
+try {
+  await main(options);
+} catch (error) {
+  // An error or Ctrl+C part-way: no summary, no result, and nothing left running unless --keep asks for it.
+  console.error(`\noffline-demo: stopped before the end: ${error instanceof Interrupted ? "interrupted" : error.stack}`);
+  if (stackTouched && !options.keep) {
+    spawnSync("docker", [...COMPOSE, "down", "--volumes", "--remove-orphans"],
+      { cwd: HERE, env: { ...process.env, OFFLINE_DATABASE: JOURNEY_DATABASE }, stdio: "inherit" });
+  }
+  process.exitCode = error instanceof Interrupted ? 130 : 1;
+}
