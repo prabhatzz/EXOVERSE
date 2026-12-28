@@ -126,14 +126,18 @@ Machine learning development, datasets, experiments and model training live in a
 
 ## 🐳 Run Exoverse with Docker Compose
 
-Requires Docker with Compose v2. The Compose files are in `infrastructure/docker/`.
+Requires Docker with Compose v2, and nothing else: Java and Node run in the containers. The Compose files are in
+`infrastructure/docker/`. The first build downloads Maven, the libraries and the base images, so it needs a
+network and several minutes. Behind a TLS-inspecting proxy, set `EXOVERSE_EXTRA_CA_CERT_PEM` first (see
+`.env.example` there). It covers npm only: the API image has no such setting, so its build fails if the proxy also
+re-signs `repo.maven.apache.org`.
 
 **Development:** MySQL, the API, and the Vite dev server with hot module replacement. Stop any
 `npm run dev` or Spring Boot you run yourself first, because Compose uses the same ports. From
 `infrastructure/docker/`:
 
 ```powershell
-docker compose up --build   # the first time, and after changing backend code or frontend dependencies
+docker compose up --build   # the first time, after a git pull, and after changing backend code or dependencies
 docker compose up           # every other time (add -d to run it in the background)
 ```
 
@@ -148,6 +152,22 @@ After changing backend code, rebuild the API with `docker compose up -d --build 
 `package.json`, `package-lock.json`, `index.html` or `vite.config.ts`, rebuild the frontend with
 `docker compose up -d --build frontend`.
 
+The app's page is served once the API is healthy, about a minute after `up` with a new database.
+
+**Data.** A new database has the tables and no topics, so the app says that nothing is published yet. No approved
+seed bundle exists, and none is invented here. Bundles are loaded only by hand, with the `seed` service, from
+`infrastructure/docker/`:
+
+```powershell
+docker compose run --rm seed --bundle seed/<folder>           # dry run: checks the bundle, writes nothing
+docker compose run --rm seed --bundle seed/<folder> --apply   # loads it; running it again changes nothing
+```
+
+Load topics before anything that refers to them: `--bundle`, then `--relationships`, then `--experiences`.
+`backend/seed/` has a README for each kind.
+
+**Ports in use.** Each host port has a setting: `MYSQL_PORT`, `API_PORT`, `FRONTEND_PORT` and `WEB_PORT`.
+
 `docker compose stop` stops the services, and `docker compose down` also removes their containers. Both keep
 the database volume. Only `docker compose down -v` deletes it, with all its data.
 
@@ -159,12 +179,26 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build   # h
 ```
 
 Ports and MySQL credentials come from the environment or an uncommitted `.env` file in
-`infrastructure/docker/` (see `.env.example` there). A new database volume starts empty, because no approved
-seed bundle exists yet.
+`infrastructure/docker/` (see `.env.example` there).
 
 `infrastructure/docker/OFFLINE_DEMO.md` describes the network-disconnected demonstration harness
 (`node infrastructure/docker/offline-demo.mjs`), which runs these images with MySQL and the API cut off from
 the internet, and the physical disconnection that the M3 demonstration needs.
+
+## ☕ Backend (local)
+
+Requires a JDK 21 and, for the tests, Docker (Testcontainers starts its own MySQL). Maven comes with the wrapper.
+With MySQL running (`docker compose -f infrastructure/docker/docker-compose.yml up -d mysql` from the repository
+root), from `backend/`:
+
+```powershell
+$env:DB_URL = "jdbc:mysql://localhost:3306/exoverse?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+$env:DB_USERNAME = "exoverse"
+$env:DB_PASSWORD = "exoverse_dev_password"
+./mvnw spring-boot:run                       # http://localhost:8080; Flyway creates or updates the tables
+./mvnw verify                                # every test
+./mvnw test "-DforkCount=3"                  # the same tests in three JVMs, if the machine has memory to spare
+```
 
 ## 💻 Frontend (local)
 
@@ -173,7 +207,7 @@ Requires Node.js 22.13.0 or newer. From `frontend/`:
 ```powershell
 npm ci          # install exactly what package-lock.json records
 npm run dev     # http://localhost:5173; /api is proxied to the backend on http://localhost:8080
-npm run typecheck
+npm run typecheck   # src/, then e2e/
 npm run lint    # ESLint, recommended rules (frontend/eslint.config.js); warnings fail it too
 npm test        # Vitest + React Testing Library + MSW (mocks exist only in tests)
 npm run build
@@ -192,7 +226,8 @@ newer, and npm 10 and 11 then resolve the tree differently.)
 
 ## 🛠️ Project Status
 
-Currently in the initial development and architecture setup phase.
+Release 1 is in development. `docs/EXOVERSE_STATUS_AND_DECISIONS.md` records which milestones are complete, which
+are blocked and which decisions are open.
 
 ## 📄 License
 

@@ -149,6 +149,9 @@ public final class SeedBundleValidator {
             checkStatuses(errors, label, measurement, source);
             if (property != null) {
                 checkValues(errors, label, measurement, property);
+                if (property.noMeasurements()) {
+                    errors.add(label + ": property '" + property.key() + "' has no measurements by owner decision");
+                }
             }
             checkOrigin(errors, label, measurement);
             if (measurement.primary()) {

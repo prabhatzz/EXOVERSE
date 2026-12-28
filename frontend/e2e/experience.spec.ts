@@ -51,10 +51,11 @@ function watchExperienceRequests(page: Page) {
 }
 
 /** The RGB colour at each named point of a PNG (x and y as fractions of its size), read in a blank page. */
-async function pixels(page: Page, png: Buffer, points: Record<string, [x: number, y: number]>) {
+async function pixels<Name extends string>(page: Page, png: Buffer, points: Record<Name, [x: number, y: number]>) {
+  const named: Record<string, [x: number, y: number]> = points;
   const blank = await page.context().newPage();
   try {
-    return await blank.evaluate(async ({ src, points }) => {
+    const colours = await blank.evaluate(async ({ src, points }) => {
       const image = new Image();
       image.src = src;
       await image.decode();
@@ -65,7 +66,8 @@ async function pixels(page: Page, png: Buffer, points: Record<string, [x: number
       context.drawImage(image, 0, 0);
       return Object.fromEntries(Object.entries(points).map(([name, [x, y]]) =>
         [name, Array.from(context.getImageData(Math.round(x * image.width), Math.round(y * image.height), 1, 1).data.slice(0, 3))]));
-    }, { src: `data:image/png;base64,${png.toString("base64")}`, points });
+    }, { src: `data:image/png;base64,${png.toString("base64")}`, points: named });
+    return colours as Record<Name, number[]>;
   } finally {
     await blank.close();
   }
@@ -111,7 +113,7 @@ test("a visitor launches the topic's 3D view, which loads Three.js only then, tu
     return gl !== null && !gl.isContextLost() && gl.drawingBufferWidth > 0 && gl.drawingBufferHeight > 0;
   })).toBe(true);
   const { centre, edge } = await pixels(page, await canvas.screenshot(), { centre: [0.5, 0.5], edge: [0.02, 0.5] });
-  expect(Math.max(...centre.map((value, i) => Math.abs(value - edge[i]))), `centre ${centre}, edge ${edge}`).toBeGreaterThan(60);
+  expect(Math.max(...centre.map((value, i) => Math.abs(value - edge[i]!))), `centre ${centre}, edge ${edge}`).toBeGreaterThan(60);
 
   // Only now: the scene chunk with Three.js, and one experience request.
   expect((await scripts.loaded()).filter((script) => script.three).length).toBeGreaterThan(0);

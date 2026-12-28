@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.TestController.class)
@@ -174,6 +175,42 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors[0].message").value("must name an existing thing"));
     }
 
+    @Test
+    void mapsAParameterOfTheWrongTypeToTheValidationProblemDetailWithoutEchoingIt() throws Exception {
+        mockMvc.perform(get("/api/v1/test/typed").param("page", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.title").value("Validation Failed"))
+                .andExpect(jsonPath("$.detail").value("One or more request parameters failed validation."))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("page"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be a whole number"))
+                .andExpect(content().string(not(containsString("abc"))));
+    }
+
+    @Test
+    void mapsAMissingRequiredParameterToTheValidationProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/test/typed"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:exoverse:error:validation-failed"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("page"))
+                .andExpect(jsonPath("$.errors[0].message").value("is required"));
+    }
+
+    /** The public API is read-only, so a browser on another origin may only read it. */
+    @Test
+    void refusesACrossOriginWriteEvenFromAConfiguredOrigin() throws Exception {
+        for (String method : new String[] {"POST", "PUT", "PATCH", "DELETE"}) {
+            mockMvc.perform(options("/api/v1/test/unexpected")
+                            .header("Origin", "http://localhost:5173")
+                            .header("Access-Control-Request-Method", method))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
     @RestController
     @RequestMapping("/api/v1/test")
     static class TestController {
@@ -181,6 +218,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/unknown-parameter")
         void unknownParameter() {
             throw new com.exoverse.common.exception.InvalidRequestParameterException("thing", "must name an existing thing");
+        }
+
+        @GetMapping("/typed")
+        void typed(@RequestParam int page) {
+            // Bound by Spring MVC before reaching method body
         }
 
         @PostMapping("/validate")

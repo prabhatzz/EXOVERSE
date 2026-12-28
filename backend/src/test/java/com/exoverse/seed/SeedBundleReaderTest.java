@@ -108,7 +108,8 @@ class SeedBundleReaderTest {
                 {"properties", "displayOrder"},
                 {"properties", "minInclusive"},
                 {"properties", "maxInclusive"},
-                {"properties", "noPrimary"}};
+                {"properties", "noPrimary"},
+                {"properties", "noMeasurements"}};
         for (String[] item : required) {
             Bundle bundle = SeedTestBundles.valid();
             bundle.list(item[0]).get(0).remove(item[1]);
@@ -122,7 +123,8 @@ class SeedBundleReaderTest {
 
     @Test
     void anExplicitNullIsNotAValueForAStructuralField() {
-        for (String field : new String[] {"displayOrder", "minInclusive", "maxInclusive", "noPrimary"}) {
+        for (String field : new String[] {"displayOrder", "minInclusive", "maxInclusive", "noPrimary",
+                "noMeasurements"}) {
             Bundle bundle = SeedTestBundles.valid();
             bundle.list("properties").get(0).put(field, null);
 

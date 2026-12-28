@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
+import { SkeletonCards } from "../components/ui/SkeletonCards";
+import { useFocusedHeading } from "../components/ui/useFocusedHeading";
 import { useCategories } from "../features/categories/hooks";
 import { CollectionFilter } from "../features/explore/components/CollectionFilter";
 import { EvidenceFilter } from "../features/explore/components/EvidenceFilter";
@@ -7,6 +8,7 @@ import { ExploreSearch } from "../features/explore/components/ExploreSearch";
 import { TopicCard } from "../features/explore/components/TopicCard";
 import { useTopicList, useTopicSearchPage } from "../features/explore/hooks";
 import { exploreHref, readExploreParams, searchHref } from "../features/explore/url";
+import { SuggestedSearches } from "../features/search/components/SuggestedSearches";
 import { EVIDENCE_LABEL_TEXT } from "../lib/scientificLabels";
 
 function NotFound({ heading, text, link, linkText }: { heading: string; text: string; link: string; linkText: string }) {
@@ -33,12 +35,10 @@ export function ExplorePage() {
   const query = searching ? results : list.query;
   const categoryNotFound = !searching && list.categoryNotFound;
   const categories = useCategories();
-  const heading = useRef<HTMLHeadingElement>(null);
 
   // A new filter or page replaces the content without a page load: move focus to the heading so
   // keyboard and screen-reader users start from the top of the new list.
-  const search = searchParams.toString();
-  useEffect(() => { heading.current?.focus(); }, [search]);
+  const heading = useFocusedHeading(searchParams.toString());
 
   const data = query.data;
   const collectionName = category === null ? null
@@ -75,18 +75,22 @@ export function ExplorePage() {
       <button className="min-h-11 text-ice underline" onClick={() => void query.refetch()}>Try again</button>
     </div>;
   } else if (data === undefined) {
-    body = <p role="status" className="mt-8 text-mist">Loading topics…</p>;
+    body = <>
+      <p role="status" className="mt-8 text-mist">Loading topics…</p>
+      <SkeletonCards count={6} className="mt-3 sm:grid-cols-2" />
+    </>;
   } else if (data.items.length === 0) {
-    body = <p className="mt-8 text-mist">
+    body = <><p className="mt-8 text-mist">
       {searching ? `No published topics match “${q}”.` : evidenceText !== null
         ? `No published topics ${category === null ? "" : "in this collection "}are labelled ${evidenceText} yet.`
         : category === null ? "No topics are published yet." : "No published topics in this collection yet."}
-    </p>;
+    </p>{q !== null && <div className="mt-4"><SuggestedSearches terms={q} /></div>}</>;
   } else {
     const shownPage = data.page + 1;
     body = <>
       {query.isPlaceholderData && <p role="status" className="sr-only">Loading page {page}…</p>}
-      <ul aria-label="Topics" aria-busy={query.isPlaceholderData} className="mt-8 grid gap-3 sm:grid-cols-2">
+      <p className="mt-8 font-mono text-sm text-mist">{data.totalItems} {data.totalItems === 1 ? "topic" : "topics"}</p>
+      <ul aria-label="Topics" aria-busy={query.isPlaceholderData} className="mt-3 grid gap-3 sm:grid-cols-2">
         {data.items.map(topic => <TopicCard key={topic.slug} topic={topic} />)}
       </ul>
       {data.totalPages > 1 && <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center gap-6">

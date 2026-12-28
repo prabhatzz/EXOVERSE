@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { SkeletonCards } from "../../../components/ui/SkeletonCards";
 import { exploreHref } from "../../explore/url";
 import { publishedTopicsLabel } from "../format";
 import { useCategories } from "../hooks";
@@ -6,7 +7,10 @@ import { useCategories } from "../hooks";
 // A collection with published topics links to its Explore page; one without has nothing to show, so no link.
 export function CategoryCards() {
   const query = useCategories();
-  if (query.isPending) return <p role="status" className="mt-6 text-mist">Loading collections…</p>;
+  if (query.isPending) return <>
+    <p role="status" className="mt-6 text-mist">Loading collections…</p>
+    <SkeletonCards count={6} className="mt-3 sm:grid-cols-2 lg:grid-cols-3" />
+  </>;
   if (query.isError) {
     return <div role="alert" className="mt-6">
       <p>The collections couldn’t be loaded.</p>

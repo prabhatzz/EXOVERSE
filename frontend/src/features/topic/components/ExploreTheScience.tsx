@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { formatMeasurement, label } from "../format";
 import type { KeyProperty } from "../types";
-import { EvidenceBadge } from "./TopicHero";
+import { EvidenceBadge } from "../../../components/science/EvidenceBadge";
 import { SourceLink } from "./SourceLink";
 
 function KeyPropertyItem({ property: p, expanded }: { property: KeyProperty; expanded: boolean }) {

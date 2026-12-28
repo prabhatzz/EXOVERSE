@@ -72,7 +72,8 @@ For the M3 demonstration the machine itself is disconnected, not only the contai
 5. With `--keep`, show the application in a browser at `http://127.0.0.1:8082`, then stop the stack with the
    command the harness prints. Reconnect afterwards.
 
-The summary, with its date and the machine's state, is the record of the run. An online run, or a run without
+The summary is the record of the run. It names the time, the Git commit (and whether tracked files had
+uncommitted changes), the three image ids and the SHA-256 of every bundle file, beside the machine's state. An online run, or a run without
 the approved bundle, is a rehearsal only.
 
 | Option | Meaning |
@@ -80,14 +81,15 @@ the approved bundle, is a rehearsal only.
 | `--build` | Build the production images first. This needs the network (Maven and npm downloads). |
 | `--keep` | Leave the stack running afterwards (on `http://127.0.0.1:8082`), to show it in a browser. The command to stop it is printed. |
 | `--seed-bundle <dir>` | An approved bundle (`bundle.json`, `measurements.json`) to load into the `exoverse` database. |
-| `--seed-relationships <dir>`, `--seed-experiences <dir>` | Approved relationship or experience bundles, loaded after the main bundle in the order given. |
+| `--seed-relationships <dir>`, `--seed-experiences <dir>` | Approved relationship or experience bundles, always loaded after the main bundle, which must be given too. |
 | `--seed-fixtures <dir>` | The archive fixtures that fixture-origin measurements are checked against (default `backend/src/test/resources/fixtures/nasa`). |
 
 Settings: `OFFLINE_WEB_PORT` (default 8082) and the `MYSQL_*` variables, from the environment or
 `infrastructure/docker/.env`. Behind a TLS-inspecting proxy, `--build` needs `EXOVERSE_EXTRA_CA_CERT_PEM`
-(see `.env.example`).
+(see `.env.example`) for npm; the API image has no such setting.
 
-Exit codes: 0 all checks that ran passed, 1 a check failed, 2 bad usage or missing images.
+Exit codes: 0 all checks that ran passed, 1 a check failed, 2 bad usage or missing images, 130 interrupted.
+Ctrl+C or an unexpected error also removes the stack, unless `--keep` was given.
 
 ## What it never touches
 

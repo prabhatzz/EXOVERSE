@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node node_modules/typescript-7/bin/tsc --noEmit && vite build",
-    "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit",
+    "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit && node node_modules/typescript-7/bin/tsc --noEmit -p tsconfig.e2e.json",
     "lint": "eslint . --max-warnings 0",
     "preview": "vite preview",
     "test": "vitest run",

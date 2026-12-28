@@ -41,7 +41,7 @@ services:
   api:
     build: ../../backend
     image: exoverse-api:local
-    environment:
+    environment: &api-database
       DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-exoverse}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
       DB_USERNAME: ${MYSQL_USER:-exoverse}
       DB_PASSWORD: ${MYSQL_PASSWORD:-exoverse_dev_password}
@@ -54,7 +54,31 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
-      start_period: 30s
+      # Failures count only after this, so a slow machine's first start is not reported as unhealthy, which would
+      # stop whatever waits for the API. A successful check ends the period early.
+      start_period: 120s
+
+  # The seed loader (backend/seed/), a command-line tool that is already in the API image. It has a profile, so
+  # `up` never starts it: data is loaded only when someone asks for it, by name.
+  #   docker compose run --rm seed --bundle seed/<folder>            dry run, writes nothing
+  #   docker compose run --rm seed --bundle seed/<folder> --apply    loads the bundle
+  # --allow-remote is given because the database's host name here is `mysql`, this stack's own service.
+  seed:
+    profiles: ["seed"]
+    build: ../../backend
+    image: exoverse-api:local
+    environment: *api-database
+    working_dir: /backend
+    volumes:
+      # The same paths as in a checkout, so the arguments are the ones the bundle's README gives.
+      - ../../backend/seed:/backend/seed:ro
+      - ../../backend/src/test/resources/fixtures/nasa:/backend/src/test/resources/fixtures/nasa:ro
+    entrypoint: ["java", "-Dloader.main=com.exoverse.seed.SeedMain", "-cp", "/app/app.jar",
+                 "org.springframework.boot.loader.launch.PropertiesLauncher", "--allow-remote"]
+    # Healthy means that Flyway has created the tables.
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   exoverse_mysql_data:

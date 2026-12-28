@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { CategoryCards } from "../features/categories/components/CategoryCards";
+import { HeroSilhouette } from "./HeroSilhouette";
 
 /**
  * M4 functional homepage skeleton (VIS-C11): a static placeholder hero and the Explore section.
@@ -10,19 +11,20 @@ export function HomePage() {
   const { hash } = useLocation();
   const exploreHeading = useRef<HTMLHeadingElement>(null);
 
-  // The app shell's <ScrollRestoration /> scrolls to the #fragment; focusing the heading also tells
-  // keyboard and screen-reader users where they are.
+  // The app shell's <ScrollRestoration /> scrolls to the #fragment, or on Back to where the page was left;
+  // focusing the heading, without scrolling, also tells keyboard and screen-reader users where they are.
   useEffect(() => {
-    if (hash === "#explore") exploreHeading.current?.focus();
+    if (hash === "#explore") exploreHeading.current?.focus({ preventScroll: true });
   }, [hash]);
 
   return (
     <>
       <title>Exoverse — Worlds beyond our own</title>
-      <section aria-labelledby="home-title" className="home-hero-placeholder flex min-h-[50vh] flex-col justify-end rounded border border-dim/30 p-6 sm:p-10">
-        <h1 id="home-title" className="text-4xl font-semibold sm:text-5xl">Exoverse</h1>
-        <p className="mt-2 text-lg text-mist">Worlds beyond our own</p>
-        <Link to="#explore" className="mt-6 inline-flex min-h-11 items-center self-start text-ice underline">
+      <section aria-labelledby="home-title" className="home-hero-placeholder relative flex min-h-[50vh] flex-col justify-end rounded border border-dim/30 p-6 sm:p-10">
+        <HeroSilhouette className="pointer-events-none absolute right-4 top-6 h-2/5 text-dim opacity-35 sm:right-12 sm:top-[12%] sm:h-3/4" />
+        <h1 id="home-title" className="relative text-4xl font-semibold sm:text-5xl">Exoverse</h1>
+        <p className="relative mt-2 text-lg text-mist">Worlds beyond our own</p>
+        <Link to="#explore" className="relative mt-6 inline-flex min-h-11 items-center self-start text-ice underline">
           Explore the collections
         </Link>
       </section>

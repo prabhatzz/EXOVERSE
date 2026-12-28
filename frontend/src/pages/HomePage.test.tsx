@@ -35,6 +35,8 @@ it("shows the static placeholder hero with the title, tagline and a link to the 
   expect(screen.getByText("Worlds beyond our own")).toBeVisible();
   expect(screen.getByRole("link", { name: "Explore the collections" })).toHaveAttribute("href", "/#explore");
   expect(document.title).toBe("Exoverse — Worlds beyond our own");
+  // The neutral stand-in for the M7 artwork is decoration only: it says nothing and is skipped by screen readers.
+  expect(screen.getByRole("region", { name: "Exoverse" }).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   await screen.findByText("Synthetic First");
 });
 
@@ -75,6 +77,9 @@ it("announces loading while the collections are on their way", async () => {
   open();
   const section = screen.getByRole("region", { name: "Explore" });
   expect(within(section).getByRole("status")).toHaveTextContent("Loading collections…");
+  // Skeleton cards hold the list's place (Blueprint v0.3 section 8); only the text above is announced.
+  expect(within(section).queryByRole("list")).not.toBeInTheDocument();
+  expect(within(section).getByRole("list", { hidden: true })).toHaveAttribute("aria-hidden", "true");
   expect(await within(section).findByText("Synthetic First")).toBeVisible();
   expect(within(section).queryByRole("status")).not.toBeInTheDocument();
 });

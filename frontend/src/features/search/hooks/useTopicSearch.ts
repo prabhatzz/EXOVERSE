@@ -11,7 +11,7 @@ export type TopicSearchState =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "empty" }
-  | { kind: "results"; items: TopicSearchItem[] };
+  | { kind: "results"; items: TopicSearchItem[]; totalItems: number };
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -48,5 +48,5 @@ export function useTopicSearch(rawText: string): { state: TopicSearchState; retr
   if (query.isError) return { state: { kind: "error" }, retry };
   if (!query.data) return { state: { kind: "loading" }, retry };
   if (query.data.items.length === 0) return { state: { kind: "empty" }, retry };
-  return { state: { kind: "results", items: query.data.items }, retry };
+  return { state: { kind: "results", items: query.data.items, totalItems: query.data.totalItems }, retry };
 }
