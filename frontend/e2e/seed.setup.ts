@@ -139,5 +139,10 @@ setup("load the synthetic journey fixture", () => {
       SELECT e.id, t.id FROM experience e, topic t
       WHERE (e.slug = 'e2e-synthetic-planet-viewer' AND t.slug = 'e2e-synthetic-world')
          OR (e.slug = 'e2e-real-world-planet-viewer' AND t.slug = 'trappist-1e');
+    -- Rebuild both tables with their full-text indexes. After a MySQL restart, rows that are deleted and written
+    -- again before the first search can be missing from the index, or counted twice (MySQL 8.4.13): searches then
+    -- find fewer topics than there are, on this run and the next ones.
+    ALTER TABLE topic FORCE;
+    ALTER TABLE topic_alias FORCE;
   `);
 });

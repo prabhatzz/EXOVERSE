@@ -21,8 +21,9 @@ import org.springframework.stereotype.Repository;
  *
  * <p>Index use: the outgoing branch reads {@code topic_relationship} through
  * {@code idx_rel_source_priority} / {@code uk_rel_edge}, the incoming branch through
- * {@code idx_rel_target}; the type, topic and source joins are primary-key lookups. No index is
- * added; measurement belongs to M4.
+ * {@code idx_rel_target}; the topic and source joins are primary-key lookups. No index is
+ * added: measured in M4 ({@code ReadQueryPlanTest}), a topic with 6 of 6,300 relationships costs 33 row
+ * reads.
  */
 @Repository
 public class JdbcRelatedTopicsRepository implements RelatedTopicsRepository {
