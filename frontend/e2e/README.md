@@ -19,6 +19,10 @@ fixture holds exactly these rows, so it cannot pass because they are missing:
   evidence label), include published topics only.
 - Neither appears in a topic's Related topics, in either direction, or in a related topic's own connections.
 
+The whole catalogue (`catalogue.spec.ts`, M4): Explore's pages together list every topic once, as many as the page
+says there are, and every topic listed opens, with a source beside each value it shows. It names no topic, so it
+holds for whatever the fixture contains.
+
 The foundation (`foundation.spec.ts`): what component tests cannot prove, because jsdom has no layout.
 
 - A topic's measurements show value, uncertainty, unit, kind, evidence label and source; a draft value never shows.
